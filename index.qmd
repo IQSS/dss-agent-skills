@@ -58,8 +58,8 @@ resources:
           </template>
           </div>
           <div class="reading-desk" aria-hidden="true"><span>INSTRUCTIONS · SCRIPTS · TEMPLATES</span></div>
-          <p id="selection-status" class="selection-status" role="status" aria-live="polite"></p>
         </section>
+        <p id="selection-status" class="selection-status" role="status" aria-live="polite"></p>
       </div>
     </section>
     <section class="use-skills" aria-label="Using the collection"><p><strong>Use the same skill in your next project.</strong> Install the collection once, then tell the agent which skill to use and what you want it to do. For worked research examples, see the <a href="https://iqss.github.io/dss-agentic-research/">research guide</a>. For tool setup, see the <a href="https://iqss.github.io/dss-agentic-toolkit/">companion toolkit</a>.</p><a href="installation.html">Installation and examples</a></section>
