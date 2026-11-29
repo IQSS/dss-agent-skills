@@ -125,7 +125,7 @@
         "Build a report from the Quarto template.",
         "Flag data-quality issues and report any failures."
       ],
-      "example": "Explore birthweight, hot-day exposure, and missing values."
+      "example": ""
     }
   },
   {
