@@ -41,6 +41,7 @@ class LiteratureRun(unittest.TestCase):
         self.write_bibliography([self.row["id"]])
 
     def write_evidence(self, rows, fields=None):
+        (self.run / "README.md").write_text(f"Verified inclusions: {len(rows)}\nRetrieval status: complete\n")
         with (self.run / "evidence.csv").open("w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=fields or list(self.row), extrasaction="ignore")
             writer.writeheader()
@@ -148,6 +149,43 @@ class LiteratureRun(unittest.TestCase):
         self.write_evidence([])
         self.write_bibliography([])
         self.assertEqual(self.check(), ([], []))
+
+    def test_screening_identity_and_repeated_bibliography(self):
+        self.write_screening([dict(id="10.1234/different", decision="included", stage="abstract")])
+        self.write_bibliography([self.row["id"], self.row["id"]])
+        problems = self.check()[0]
+        for message in ("included identifiers differ", "references.bib repeats", "references.ris repeats"):
+            self.assertTrue(any(message in problem for problem in problems), problems)
+
+    def test_failed_request_is_incomplete_until_recovered(self):
+        queries = self.run / "queries.md"
+        report = self.run / "README.md"
+        success = queries.read_text()
+        queries.write_text(success + "- PubMed; status=failed; reason=timeout\n")
+        self.assertTrue(any("incomplete retrieval" in p for p in self.check()[0]))
+        report.write_text(report.read_text().replace(": complete", ": incomplete"))
+        self.assertEqual(self.check(), ([], []))
+        queries.write_text(success + "- PubMed; status=recovered; [response](raw/search.json)\n")
+        report.write_text(report.read_text().replace(": incomplete", ": complete"))
+        self.assertEqual(self.check(), ([], []))
+        report.write_text("The search yielded 12 inclusions.")
+        self.assertTrue(any("Verified inclusions" in p for p in self.check()[0]))
+        report.write_text("Verified inclusions: 12\nRetrieval status: complete\n")
+        self.assertTrue(any("reports 12 inclusions" in p for p in self.check()[0]))
+
+    def test_pmid_and_doi_for_chersich_count_once(self):
+        identifiers = ["10.1136/bmj.m3811", "33148618"]
+        self.write_evidence([dict(self.row, id=ident) for ident in identifiers])
+        self.write_screening([dict(id=ident, decision="included", stage="abstract") for ident in identifiers])
+        self.write_bibliography(identifiers)
+        record = dict(self.checked_source, doi=identifiers[0], title=self.row["title"], author="Smith", year=2024)
+        with patch.object(verify, "fetch", return_value=record):
+            self.assertTrue(any("same paper" in p for p in self.check(offline=False)[0]))
+            self.write_evidence([dict(self.row, id=identifiers[0])])
+            self.write_screening([dict(id=identifiers[0], decision="included", stage="abstract"),
+                                  dict(id=identifiers[1], decision="duplicate", stage="abstract")])
+            self.write_bibliography(identifiers[:1])
+            self.assertEqual(self.check(offline=False), ([], []))
 
     def test_offline_cli_does_not_claim_live_verification(self):
         result = subprocess.run([sys.executable, str(ROOT / "litsearch/verify.py"), str(self.run), "--offline"],

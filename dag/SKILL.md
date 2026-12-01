@@ -12,7 +12,7 @@ Render one causal DAG from a dagitty `.dag` source into a TikZ figure using the 
 
 The TikZ scaffold — palette, node/edge styles, and legend helper macros — lives at `template.tex` beside this file and is the **single** source of truth for the visual identity. This skill orchestrates parsing, role derivation, layout, and placement; it injects nodes/edges/legend/caption into the template's `<< >>` markers and does **not** restate hex values or styles. If the look needs to change, edit `template.tex`, not this doc.
 
-Output goes to `outputs/figures/` under the project root by default, or beside the `.dag` file if no such directory exists. Pass `--out <dir>` to override. This is a default, not a convention looked up elsewhere. The causal vocabulary (exposure, outcome, minimal sufficient adjustment set, mediator, back-door path) is dagitty's; cross-reference rather than redefine.
+Output goes to `outputs/figures/` under the project root by default, or beside the `.dag` file if no such directory exists. Pass `--out <dir>` to write `<stem>.pdf` in that directory. This is a default, not a convention looked up elsewhere. The causal vocabulary (exposure, outcome, minimal sufficient adjustment set, mediator, back-door path) is dagitty's; cross-reference rather than redefine.
 
 ## Workflow
 
@@ -24,12 +24,12 @@ Output goes to `outputs/figures/` under the project root by default, or beside t
 | `<path.dag>` | Use that file. Resolve relative to the project root (supplied project path or repository root) if not absolute. Use other explicitly supplied paths only within the authorized scope. |
 | `--exposure <name>` / `--outcome <name>` | Select the exposure or outcome by its exact graph node name, overriding the corresponding tag. Quote names containing spaces. |
 | `--caption "<text>"` | Override the default caption (the red `MSAS = {…}` listing) with custom text under the figure. |
-| `--out <path>` | Override the output PDF location (§ 7). |
+| `--out <dir>` | Override the output directory (§ 7). |
 | `--no-refine` | Render the seeded layout once, skip the iterate loop (fast preview). |
 
 ### 2. Parse the `.dag`
 
-dagitty format: a `dag { … }` block with an optional `bb="xmin,ymin,xmax,ymax"`, node lines `"Name" [<tags>,pos="x,y"]`, and edge lines `"A" -> "B"`. Extract, per node: label, the role tags present (`exposure`, `outcome`, `latent`, `adjusted`, or none), and `pos`. Extract the directed edge list. Build the adjacency so you can compute ancestors/descendants in § 3–4.
+dagitty format: a `dag { … }` block with an optional `bb="xmin,ymin,xmax,ymax"`, node lines `"Name" [<tags>,pos="x,y"]`, and edge lines `"A" -> "B"`. Extract, per node: label, the role tags present (`exposure`, `outcome`, `latent`, `adjusted`, or none), and `pos`. Read `dagitty::edges(g)` and preserve each edge’s endpoints and type (`->` or `<->`). Use only directed edges to compute directed paths. Build the adjacency so you can compute ancestors/descendants in § 3–4.
 
 **dagitty `pos` is y-DOWN.** Negate y when seeding TikZ coordinates (§ 5). Treat `pos` as a *layout seed only* — the analyst's dagitty canvas is rarely the cleanest figure (e.g. nodes that read better swapped or aligned to a row); the refine loop in § 6 is what produces the final layout.
 
@@ -63,7 +63,8 @@ Compute over the parsed graph, given exposure `E` and outcome `O`. Let `D = desc
 - **causal** (green): edge lying on a directed E⇝O path (source and target both on such a path, edge advances toward `O`). Drawn LAST so it sits on top.
 - **conf** (red): edge from a **direct common cause** — an `msas` node with edges to **both** `E` and `O` — into `E` or `O`. Reserve red for these back-door-forming edges. An `msas` node pointing to only one of `E`/`O` (a proxy confounder, or one whose other links run to mediators/covariates) keeps its salmon fill but draws **grey** (`other`). Don't redden *every* out-edge of an adjustment-set node — that over-marks the figure.
 - **latentedge** (amber dashed): *optional* highlight for an edge out of a latent confounder (a latent pointing toward both the exposure side and the outcome). Default OFF — only when it sharpens the story (for example, edges from an unobserved common cause); otherwise such edges are `other`.
-- **other** (grey): everything else.
+- **bidirected**: draw a two-headed arrow for an unobserved common cause. If `X -> Y` and `X <-> Y` share endpoints, keep the directed arrow straight and use `to[bend left=25]` for the bidirected edge.
+- **other** (grey): remaining directed edges.
 
 **Confirm in one round.** The `.dag` does not fully encode visual intent — whether to highlight a latent edge, which edges to bend. Present the verified role assignment compactly (a short `node → role` table sourced from the dagitty output + an edge-class tally) and ask the user to confirm or adjust **before** rendering. State the assumed exposure/outcome so a misdetection is caught here.
 
@@ -72,8 +73,8 @@ Compute over the parsed graph, given exposure `E` and outcome `O`. Let `D = desc
 - **ids:** short TikZ-safe identifiers from labels (initials or first word; keep a label→id map, ensure uniqueness).
 - **labels:** the full names, wrapping long ones with `\\` at word boundaries to keep boxes ~1–3 lines (escape `&` → `\&`, `%`, `_`). Use `{\scriptsize …}` for optional small-print qualifiers.
 - **coordinates (seed):** affine-map the dagitty `pos` (y negated) onto a ~11 cm × ~7 cm canvas. This is the *starting* layout.
-- Emit `\node[<role>] (<id>) at (<x>,<y>) {<Label>};` into `<<NODES>>`; emit edges grouped `other → conf → latentedge → causal` (causal last) into `<<EDGES>>`, default straight (`--`) with `to[bend left/right=…]` added during refinement.
-- **legend (adaptive):** into `<<LEGEND>>`, emit two nodes in the small `legend` style — a `\textbf{Nodes:}` line with a `\lentry{<role>}{<caption>}` **only for roles present**, and a `\textbf{Edges:}` line with `\eentry{<color>}{<caption>}` (or `\eentrydash{lineamber}{…}` for latent) **only for classes present**. Don't show a mediator swatch if there are no mediators. Keep it a compact footer (small font, small swatches) — not a banner that competes with the graph. Use the `\lentry`/`\eentry` wrappers rather than bare `\lnode`/`\ledge` — they `\mbox` each swatch to its caption so a wrapped legend breaks between entries instead of hyphenating mid-phrase. Vertical centring of swatches is handled by `\swnode` / `\swdash` / `\swrule` in the template; don't hand-tune per figure. If they need adjustment, compare offsets in the completed figure at high resolution, preserving its actual font settings.
+- Emit `\node[<role>] (<id>) at (<x>,<y>) {<Label>};` into `<<NODES>>`; emit edges grouped `other → conf → latentedge → bidirected → causal` (causal last) into `<<EDGES>>`, default straight (`--`) with `to[bend left/right=…]` added during refinement.
+- **legend (adaptive):** into `<<LEGEND>>`, emit two nodes in the small `legend` style — a `\textbf{Nodes:}` line with a `\lentry{<role>}{<caption>}` **only for roles present**, and a `\textbf{Edges:}` line with `\eentry{<color>}{<caption>}` (or `\eentrydash{lineamber}{…}` for latent) **only for classes present**. Use `\bidirectedentry` when a bidirected edge is present. Don't show a mediator swatch if there are no mediators. Keep it a compact footer (small font, small swatches) — not a banner that competes with the graph. Use the `\lentry`/`\eentry` wrappers rather than bare `\lnode`/`\ledge` — they `\mbox` each swatch to its caption so a wrapped legend breaks between entries instead of hyphenating mid-phrase. Vertical centring of swatches is handled by `\swnode` / `\swdash` / `\swrule` in the template; don't hand-tune per figure. If they need adjustment, compare offsets in the completed figure at high resolution, preserving its actual font settings.
 - **caption:** the default caption is the **adjustment set listed in red** — `\node[anno, text=linered] {MSAS = \{\,<set>\,\}};` (wrap with `\\` if long), echoing the `msas` node colour so the figure is self-contained. Do **not** write a prose takeaway sentence. `--caption "<text>"` overrides with custom text; state explicitly whether the selected set is empty or no valid adjustment set exists.
 
 ### 6. Render-inspect-refine loop (the layout artistry)
@@ -81,14 +82,14 @@ Compute over the parsed graph, given exposure `E` and outcome `O`. Let `D = desc
 This is the core. Build, look, adjust, repeat — do not ship the seeded layout blind.
 
 1. Write `<dag-stem>-tikz.tex` next to the `.dag` (in `dags/`).
-2. Use the template's Inter font when available; it falls back to Latin Modern Sans. Honor an explicit project font choice in the generated copy.
+2. Use the template's Inter font when available; it uses the TeX installation’s default sans serif when Inter is unavailable. Honor an explicit project font choice in the generated copy.
 3. Build (XeLaTeX twice; redirect caches so it works under the sandbox):
    ```sh
    cd <dags-dir>
    TEXMFVAR=$TMPDIR/texmf-var TEXMFCACHE=$TMPDIR/texmf-cache \
-     xelatex -interaction=nonstopmode <stem>-tikz.tex >/dev/null && \
+     xelatex -interaction=nonstopmode -halt-on-error <stem>-tikz.tex && \
    TEXMFVAR=$TMPDIR/texmf-var TEXMFCACHE=$TMPDIR/texmf-cache \
-     xelatex -interaction=nonstopmode <stem>-tikz.tex >/dev/null
+     xelatex -interaction=nonstopmode -halt-on-error <stem>-tikz.tex
    ```
    Use an approved writable scratch location for TeX caches. If the host blocks a required operation, use its normal permission process; do not change agent permission settings.
 4. Rasterize and **look at it**: `pdftoppm -png -r 150 <stem>-tikz.pdf <stem>-tikz` then Read the PNG.
@@ -104,12 +105,7 @@ This is the core. Build, look, adjust, repeat — do not ship the seeded layout 
 ### 7. Place the output
 
 - Keep the generated `<stem>-tikz.tex` in `dags/` (it's the reproducible build, versioned next to the `.dag`).
-- Copy the final PDF to the shape-aware figures location:
-  | Shape | Default PDF destination |
-  |---|---|
-  | paper | `outputs/figures/working/<stem>.pdf` (use `final/` if the user says it's publication/supplementary) |
-  | other / minimal | next to the `.dag`, or `--out` |
-- `--out` overrides. Clean up the xelatex aux files (`.aux`, `.log`) and the intermediate PNG. **Never silently overwrite** an existing PDF of a different name-stem — if the target exists, confirm overwrite vs version-suffix.
+- Write `<stem>.pdf` to `--out <dir>` if supplied, otherwise to the project’s `outputs/figures/` if it exists or beside the `.dag` file. Preserve the XeLaTeX log on failure. After success, clean up the xelatex aux files (`.aux`, `.log`) and the intermediate PNG. **Never silently overwrite** an existing PDF of a different name-stem — if the target exists, confirm overwrite vs version-suffix.
 
 ### 8. Report
 

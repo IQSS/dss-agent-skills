@@ -56,7 +56,7 @@ Resolve `<skill-directory>` to the installed directory containing this SKILL.md 
 python3 "<skill-directory>/detect.py" "<file>" --conventions "<the-author-style-file>"
 ```
 
-`--conventions` is optional and additive: banned phrases quoted in that file are added to the scan. It
+`--conventions` is optional and additive: a plain Markdown list under “Phrases to avoid” or “Banned phrases” adds each listed phrase (for example, `- seamless transition`). Existing quoted phrase-and-replacement entries also work. It
 is never required, and nothing about this skill depends on the author having such a file.
 
 ### 2. Read every hit
@@ -94,8 +94,7 @@ For example, "the second session read the first implementation, and the check is
 Worth saying plainly, so a clean report is not read as a clean document:
 
 - **A definite article with no antecedent in subject position.** See above.
-- **Constructions, as opposed to phrases.** `--conventions` harvests quoted strings from a style
-  file, so it matches what is literally quoted there. A file banning "earns its place" and "earns
+- **Constructions, as opposed to phrases.** `--conventions` matches the actual phrases supplied in the style file. A file banning "earns its place" and "earns
   its cost" does not catch `what earns the looser mode`, which is the same move.
 - **Deictic pointers** — *here*, *there*, *this*, *that* standing in for something the reader must
   reconstruct. These words are also common in clear prose, so assess their referents in context.

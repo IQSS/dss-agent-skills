@@ -79,7 +79,7 @@
   function togglePin(name, scroll = true) {
     pinnedName = pinnedName === name ? null : name;
     history.replaceState(null, '', `${location.pathname}${location.search}${pinnedName ? '#' + pinnedName : ''}`);
-    displaySkill(name);
+    renderShelves();
     if (pinnedName && scroll && matchMedia('(max-width: 930px)').matches) {
       const book = pages.get(name);
       const headerHeight = document.querySelector('header.fixed-top')?.offsetHeight ?? 0;
@@ -165,7 +165,16 @@
     $('page-number').textContent = `${currentPage + 1} of ${pageCount}`;
     $('previous-page').disabled = currentPage === 0;
     $('next-page').disabled = currentPage === pageCount - 1;
-    displaySkill(pinnedName || shownName || skills[0].name);
+    const selected = visible.length && (pinnedName || (visible.some(skill => skill.name === shownName)
+      ? shownName : visible[0].name));
+    if (selected) {
+      displaySkill(selected);
+    } else {
+      const previous = pages.get(shownName);
+      if (previous) previous.inert = true;
+      shownName = '';
+      $('selection-status').textContent = 'No matching skills';
+    }
   }
 
   function renderFilters() {

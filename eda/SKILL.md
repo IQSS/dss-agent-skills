@@ -49,7 +49,8 @@ Before rendering, do a fast read of the dataset to:
 
 1. Confirm it's readable and not empty.
 2. Get the column count and types (so you can flag in the user message anything weird, e.g. "this is a 200-column file; the per-column section will be long").
-3. If the user provided `outcome=`, `exposures=`, or `grouping=` params, verify those column names exist in the cleaned-names version (`janitor::clean_names()` is applied inside the report). If a named column doesn't exist, stop and ask the user to correct it.
+3. Read the project’s data dictionary and value labels, and check distinct nonmissing values on the full data before sampling. A low count of values can flag a coded category, but a count such as number of children is still quantitative. Ask the researcher if an ambiguous choice affects the analysis. For numeric categories, pass the confirmed codes and labels in their documented order through the `categories` report parameter (a named YAML mapping of column names to code-to-label mappings). A requested grouping is categorical even without labels; use its observed codes.
+4. If the user provided `outcome=`, `exposures=`, or `grouping=` params, verify those column names exist in the cleaned-names version (`janitor::clean_names()` is applied inside the report). If a named column doesn't exist, stop and ask the user to correct it.
 
 Use the project's supported R invocation for the small input check. Do not print confidential rows when column names and summaries are sufficient.
 
@@ -58,17 +59,17 @@ Use the project's supported R invocation for the small input check. Do not print
 Locate `template.qmd` relative to this skill's installation, then copy it into a temporary directory within the approved project scope. Preserve the project's package-library activation when rendering from that directory; verify that Quarto uses the intended R environment. Use the project's runtime wrapper if noninteractive R requires one. Supply absolute paths and quote paths containing spaces:
 
 ```sh
-quarto render <scratch>/template.qmd \
+cd "<scratch>"
+quarto render template.qmd \
   -P "data_path:<abs-path-to-data>" \
   -P outcome:<col-or-null> \
   -P exposures:<comma-separated-or-null> \
   -P grouping:<comma-separated-or-null> \
-  -P title:"EDA: <data-stem>" \
-  --output <output-filename> \
-  --output-dir "<absolute-output-dir>"
+  -P 'title:"EDA: <data-stem>"' \
+  --output "<output-filename>"
 ```
 
-Then move the rendered PDF to the final output path picked in § 3 if `--output` placement doesn't land it there directly.
+Move the rendered PDF from the scratch folder to the output path chosen in § 3.
 
 If rendering fails, inspect the Quarto output and report the cause. The template lists missing R packages; add them through the project's existing package-management method when authorized, record their versions, and rerun. Other common causes are an unreadable data file or a parameter naming a nonexistent column. Do not print sensitive data from an error log.
 
@@ -101,7 +102,7 @@ See `template.qmd` for the authoritative list. At a high level:
 The variable-type and missingness heatmaps show all rows up to 800,000 cells (rows × columns). Above that limit, both use the same reproducible random sample, keeping all columns and as many whole rows as fit. With 20 columns, each heatmap can show 40,000 rows. With 40 columns, it can show 20,000. Each heatmap states how many rows it shows. Use the full-data missingness chart for rates, including missing values too rare to appear in the sample. Counts, summaries, and group comparisons use the whole dataset.
 
 **Parameterized (only if param supplied):**
-- `outcome=<col>` shows the outcome distribution. For a categorical outcome, add `grouping=` to compare it within each named group. For example, `outcome=employment_status grouping=region` shows the share in each employment category within each region. Text, factors, logical values, and numeric outcomes coded 0/1 are treated as categorical. Other numeric outcomes retain the histogram and boxplot by the first group.
+- `outcome=<col>` shows the outcome distribution. For a categorical outcome, add `grouping=` to compare it within each named group. For example, `outcome=employment_status grouping=region` shows the share in each employment category within each region. Text, factors, and logical values are categorical. Classify numerically coded outcomes using their documented meaning. Other numeric outcomes retain the histogram and boxplot by the first group.
 - `exposures=<col,col,...>` plots each exposure against the outcome. For a categorical outcome, point size shows how many observations share each combination. For a continuous outcome, the scatterplot includes a GAM smoother.
 - `grouping=<col,col,...>` gives counts for each grouping variable. Supply exactly two to compare the second within the first. For example, `grouping=site,treatment` shows one row per site, with the total number of observations, the number missing treatment status, and the count and percentage in each treatment category. Percentages and the adjacent stacked bars use observations with recorded treatment status. A site with no recorded status has a missing count and no percentage. Wide tables show three categories at a time.
 

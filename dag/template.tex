@@ -12,7 +12,7 @@
 
 \documentclass[border=12pt]{standalone}
 \usepackage{fontspec}
-\IfFontExistsTF{Inter}{\setsansfont{Inter}}{\setsansfont{Latin Modern Sans}}
+\IfFontExistsTF{Inter}{\setsansfont{Inter}}{}
 \renewcommand{\familydefault}{\sfdefault}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta, positioning, fit, backgrounds, calc}
@@ -63,6 +63,7 @@
                  minimum width=1.7cm, minimum height=0.9cm},
   causal/.style={-{Latex[length=2.5mm]}, draw=linegreen, line width=1.4pt},
   conf/.style={-{Latex[length=2.5mm]}, draw=linered, line width=1.0pt},
+  bidirected/.style={{Latex[length=2.5mm]}-{Latex[length=2.5mm]}, draw=lineamber, line width=1.0pt},
   latentedge/.style={-{Latex[length=2.5mm]}, draw=lineamber, line width=1.0pt, dashed},
   other/.style={-{Latex[length=2.5mm]}, draw=slate, line width=0.55pt, opacity=0.8},
   ptitle/.style={font=\sffamily\bfseries\normalsize, text=dark, align=center},
@@ -99,6 +100,7 @@
 % `text width` hyphenates mid-phrase ("confound-/ing path").
 \newcommand{\lentry}[2]{\mbox{\lnode{#1}\ #2}}
 \newcommand{\eentry}[2]{\mbox{\ledge{#1}\ #2}}
+\newcommand{\bidirectedentry}{\mbox{\tikz[baseline=\swdash]\draw[bidirected](0,0)--(0.65cm,0);\ unobserved common cause}}
 \newcommand{\eentrydash}[2]{\mbox{\ledgedash{#1}\ #2}}
 
 \begin{document}
@@ -123,7 +125,7 @@
 
 % <<CAPTION>> — the adjustment set listed in red, NOT prose, e.g.:
 %   \node[anno, text=linered] at (<x>, <y>) {MSAS = \{\,<v1>, <v2>, \dots\,\}};
-%   (wrap with \\ if long). Omit only if there is no adjustment set.
+%   (wrap with \\ if long). State when no valid adjustment set exists.
 
 \end{tikzpicture}
 \end{document}
