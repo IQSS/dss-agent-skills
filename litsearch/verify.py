@@ -383,6 +383,13 @@ def check(run: Path, mailto: str | None, threshold: float, offline: bool,
                     problems.append(f"evidence.csv line {line}: first author {claimed['author']!r} "
                                     f"is not {found['author']!r} on the record")
 
+        by_doi = {}
+        for ident, metadata in records.items():
+            doi = canonical_id(metadata.get("doi") or (ident if DOI.fullmatch(ident) else ""))
+            if doi:
+                if doi in by_doi:
+                    problems.append(f"{ident} and {by_doi[doi]} identify the same paper ({doi}); count it once")
+                by_doi[doi] = ident
         confirmed, possible = preprint_pairs(records)
         for preprint, article in sorted(confirmed):
             problems.append(f"evidence.csv includes linked versions {preprint} and {article}. "
@@ -398,7 +405,14 @@ def check(run: Path, mailto: str | None, threshold: float, offline: bool,
         if not path.exists():
             continue
         text = path.read_text()
-        cited = bibliography_ids(text, path.suffix)
+        entries = (re.split(r"(?im)^\s*(?=@[a-z]+\s*[{(])", text) if path.suffix == ".bib"
+                   else re.split(r"(?m)^ER\s+-[^\n]*", text))
+        cited = set()
+        for entry in filter(str.strip, entries):
+            entry_ids = bibliography_ids(entry, path.suffix)
+            for duplicate in sorted(cited & entry_ids):
+                problems.append(f"{fname} repeats the entry for {duplicate}")
+            cited.update(entry_ids)
         for extra in sorted(cited - ids):
             problems.append(f"{fname} cites {extra}, which is not in evidence.csv")
         for missing in sorted(ids - cited):
@@ -409,13 +423,18 @@ def check(run: Path, mailto: str | None, threshold: float, offline: bool,
     query_rows = [line for line in queries if line.strip().startswith("-")]
     if not query_rows:
         problems.append("queries.md has no query records")
+    failed_requests = 0
     for line in query_rows:
         responses = re.findall(r"\]\((raw/[^)]+)\)", line)
-        if not responses:
+        if re.search(r"(?:^|;)\s*status=failed(?:;|$)", line, re.I):
+            failed_requests += 1
+            if not re.search(r"(?:^|;)\s*reason=\S", line):
+                problems.append("queries.md failed request has no reason: " + line[:80])
+        elif not responses:
             problems.append("queries.md query has no saved-response link: " + line[:80])
         for response in responses:
             path = (run / response).resolve()
-            if not path.is_relative_to((run / "raw").resolve()) or not path.is_file():
+            if not path.is_relative_to((run / "raw").resolve()) or not path.is_file() or path.stat().st_size == 0:
                 problems.append(f"queries.md response is missing or outside raw/: {response}")
 
     # 5. The screening tally and the evidence table agree on how many records were included.
@@ -428,10 +447,30 @@ def check(run: Path, mailto: str | None, threshold: float, offline: bool,
         if not col:
             problems.append("screening.csv has no usable decision, stage, or status column")
         if col:
+            if "id" not in columns:
+                problems.append("screening.csv needs an id column to match inclusions to evidence.csv")
+            included_ids = {canonical_id(r.get("id") or "") for r in scr
+                            if (r.get(col) or "").strip().lower() == "included"}
+            if included_ids != ids:
+                problems.append("screening.csv included identifiers differ from evidence.csv")
             included = sum(1 for r in scr if (r.get(col) or "").strip().lower() == "included")
             if included != len(rows):
                 problems.append(f"screening.csv marks {included} records included, "
                                 f"but evidence.csv has {len(rows)} rows")
+    report_path = run / "README.md"
+    if report_path.exists():
+        report = report_path.read_text()
+        counts = re.findall(r"(?im)^\s*(?:[-*]\s*)?verified inclusions:\s*(\d+)\s*$", report)
+        statuses = re.findall(r"(?im)^\s*(?:[-*]\s*)?retrieval status:\s*(complete|incomplete)\s*$", report)
+        if len(counts) != 1:
+            problems.append("README.md needs one 'Verified inclusions: N' line from evidence.csv")
+        if len(statuses) != 1:
+            problems.append("README.md needs one 'Retrieval status: complete' or 'incomplete' line")
+        for tally in re.findall(r"(?im)^\s*(?:[-*]\s*)?(?:verified inclusions|included)\s*:\s*(\d+)\b", report):
+            if int(tally) != len(rows):
+                problems.append(f"README.md reports {tally} inclusions; evidence.csv contains {len(rows)}")
+        if failed_requests and not re.search(r"(?im)^\s*(?:[-*]\s*)?retrieval status:\s*incomplete\b", report):
+            problems.append("README.md must report incomplete retrieval while a failed request remains unresolved")
     return problems, unchecked
 
 
@@ -472,6 +511,9 @@ def main() -> None:
         sys.exit(2)
     with (run / "evidence.csv").open(newline="", encoding="utf-8-sig") as handle:
         n = len(list(csv.DictReader(handle)))
+    report = (run / "README.md").read_text()
+    if re.search(r"(?im)^\s*(?:[-*]\s*)?retrieval status:\s*incomplete\b", report):
+        print("Retrieval is incomplete. Counts describe the records obtained so far.")
     scope = "structure only (--offline), retractions unchecked" if args.offline else "every identifier resolved"
     print(f"{run.name}: {n} records pass ({scope}); required metadata present, "
           "bibliography identifiers agree, query-response links exist, screening counts reconcile. "

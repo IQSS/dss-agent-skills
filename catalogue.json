@@ -109,7 +109,7 @@
     "title": "Explore a dataset",
     "summary": "Generate a first-look report on distributions, missing values, and relationships worth investigating.",
     "requirements": "R and Quarto, the R packages listed in the bundled template, and XeLaTeX for PDF output.",
-    "prompt": "/dss-agent-skills:eda data/birth-records.csv outcome=birthweight exposures=hot_days grouping=smoking\nCreate an exploratory report and flag data-quality issues that need investigation.",
+    "prompt": "/dss-agent-skills:eda data/raw/births.csv outcome=birthweight_g exposures=hot_days grouping=smoker\nCreate an exploratory report and flag data-quality issues that need investigation.",
     "outcomes": [
       "Checks that the input and named variables can be read.",
       "Builds an exploratory report using the supplied Quarto template.",

@@ -13,7 +13,7 @@ Use pueue for commands that need a durable queue; short checks can run in the fo
 1. Check `pueue --version` and `pueue status`. Do not assume a daemon is already running or that its socket has a particular path.
 2. If connection fails, distinguish missing software, a stopped daemon, configuration mismatch, and denied access. Consult the installed help and platform setup. Request only the access or setup needed, through the host agent's normal permission mechanism. Do not disable sandboxing or rewrite global permissions as a default.
 3. Identify the project's working directory, command, environment, expected outputs, and resource limits. Prefer an existing recipe such as `just analysis` or the project's language-native runner. Check that the queue's execution environment can find it; the daemon may not inherit the interactive shell's aliases or credentials.
-4. Smoke-test a new workflow with a small input in the foreground before queueing expensive work. Use any project-required runtime wrapper, including a pseudo-terminal wrapper if the installed R environment requires one.
+4. Smoke-test a new workflow with a small input in the foreground before queueing expensive work. Use any project-required runtime wrapper, including a pseudo-terminal wrapper if the installed R environment requires one. Then submit one representative job through the actual queue using harmless inputs. Check its saved result, permitted reads and writes, and that excluded files stay inaccessible before submitting the batch.
 
 Pueue launches commands through a daemon with its own access. Permission to contact it does not authorize arbitrary jobs. Keep credentials out of saved command strings and logs; use the project's approved runtime credential mechanism.
 

@@ -39,6 +39,7 @@ class PreprintVersions(unittest.TestCase):
             run = Path(directory)
             for name in ("protocol.md", "README.md", "unverified.md"):
                 (run / name).touch()
+            (run / "README.md").write_text(f"Verified inclusions: {len(included)}\nRetrieval status: complete\n")
             (run / "raw").mkdir()
             (run / "raw/query.json").write_text(json.dumps(list(records.values())))
             (run / "queries.md").write_text("- [query](raw/query.json)\n")

@@ -1,7 +1,7 @@
 .library-page {
   --ground:#f7f4ec;
-  --ink:#303c3e;
-  --secondary:#576566;
+  --ink:var(--dss-heading-color);
+  --secondary:var(--dss-reading-color);
   --credit-ink:#6c7578;
   --rule:#d4d7ce;
   --link:#3b6483;
@@ -27,8 +27,6 @@
 
 body.quarto-dark .library-page {
   --ground:#14191f;
-  --ink:#e1e6e6;
-  --secondary:#b2bec3;
   --credit-ink:#9aa5b5;
   --rule:#39474b;
   --link:#a9cbdc;
@@ -56,7 +54,7 @@ body.quarto-dark .library-page {
 }
 
 .library-page {
-  color:var(--ink);
+  color:var(--dss-reading-color);
   font-family:'Source Sans 3',Arial,sans-serif;
   font-size:19px;
   line-height:1.5
@@ -622,6 +620,7 @@ body.quarto-dark .library-page {
 }
 
 .library-page .open-book {
+  --dss-heading-color:var(--paper-ink);
   grid-area:1 / 1;
   display:grid;
   grid-template-rows:1fr auto;

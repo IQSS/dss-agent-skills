@@ -38,7 +38,6 @@ Options, appended as `key=value`:
 | `out=<dir>` | `outputs/litsearch/<YYYY-MM-DD>-<slug>/` under the current project, else `./litsearch-<YYYY-MM-DD>-<slug>/` |
 | `sources=<list>` | `openalex,crossref`. Add `pubmed` for health, `arxiv` for preprints, `ssrn`, `repec`, `nber` for economics and the social sciences. |
 | `from=<year>` `to=<year>` | unbounded |
-| `style=<apa/vancouver/chicago>` | `apa` |
 | `mailto=<email>` | Optional contact address. An address supplied on its own goes to Crossref only. |
 | `mailto-to=crossref\|datacite\|both\|neither` | Services allowed to receive the address for this run. Accept the same choices in plain language. |
 
@@ -76,7 +75,7 @@ Query the APIs. **Never** answer from your own knowledge of the literature.
 | SSRN / RePEc / NBER | site search | Coverage is uneven; record what was reachable. |
 
 Save every raw response under `raw/` unmodified, and append the exact query string, source and
-date to `queries.md`. Use one bullet per request/page with a Markdown link to its saved response, for example `- OpenAlex; 2026-11-19; query=...; [response](raw/openalex-001.json)`. Record failures as failures, not completed retrievals.
+date to `queries.md`. Use one bullet per request/page with a Markdown link to its saved response, for example `- OpenAlex; 2026-11-19; query=...; [response](raw/openalex-001.json)`. For an unsuccessful request use `status=failed; reason=<error>` on its bullet. A response link is required for each successful request, including one with zero hits. On retry, link the successful response and mark the earlier attempt `status=recovered` with that response link. Leave unresolved requests marked failed.
 
 Paginate to the protocol's stopping rule. If a source returns more than the protocol expects, stop
 and report the count rather than silently truncating.
@@ -92,7 +91,7 @@ For a confirmed pair, keep both identifiers in `screening.csv` and cite the sour
 ### 4. Screen
 
 Title, then abstract, then full text. Write every record to `screening.csv` with the stage it left
-at and the reason. Exclusion reasons come from the protocol's criteria, not invented per record.
+at and the reason. Include columns `id`, `decision`, `stage`, and `reason`. Use `included` only for the one record per paper supplying evidence, and record other discoveries as duplicates, excluded, or awaiting review. Exclusion reasons come from the protocol's criteria, not invented per record.
 
 Bring the borderline set to the user rather than deciding it. State how many were unambiguous and
 how many need a judgement call; the researcher decides those.
@@ -152,7 +151,7 @@ The live checker also flags two included versions when Crossref links their DOIs
   README.md          counts at each stage
 ```
 
-Dated and self-contained, so a search can be re-run later and the two compared.
+In `README.md` write `Verified inclusions: N` from the evidence table and `Retrieval status: complete` or `incomplete`. Report unresolved requests, pages still to retrieve, and decisions awaiting review separately. A completed search with no hits still has a saved response. If a publisher verifies a paper without a supported identifier, record the source and decision alongside the checked output and reconcile it once in the final count. Link every substantive synthesis claim to the evidence actually read.
 
 ## Report
 

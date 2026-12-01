@@ -173,7 +173,18 @@ def main() -> None:
 
     banned = list(AD_COPY)
     if args.conventions and args.conventions.is_file():
+        phrase_list = False
         for line in args.conventions.read_text(errors="replace").splitlines():
+            heading = re.match(r"^#{1,6}\s+(.+?)\s*$", line)
+            if heading:
+                phrase_list = heading[1].strip().casefold() in {"phrases to avoid", "banned phrases"}
+            if phrase_list:
+                bullet = re.match(r"^\s*[-*+]\s+(.+?)\s*$", line)
+                if bullet:
+                    phrase = re.split(r'\s+(?:/|→|->)\s+', bullet[1], maxsplit=1)[0]
+                    phrase = phrase.strip('"`“”')
+                    if phrase:
+                        banned.append(re.escape(phrase))
             for q in re.findall(r'"([^"]{3,30})"\s*(?:/|→|->)', line):
                 banned.append(re.escape(q))
 
@@ -195,7 +206,7 @@ def main() -> None:
     print(f"  {n} to rule on\n" if n else "  none\n")
 
     print("== banned phrasing")
-    hits = [(p, m.group(0)) for p in banned for m in re.finditer(p, text, re.I)]
+    hits = [(p, m.group(0)) for p in dict.fromkeys(banned) for m in re.finditer(p, text, re.I)]
     for p, got in hits:
         print(f"  {got!r}  (pattern {p})")
     print(f"  {len(hits)} found\n" if hits else "  none\n")

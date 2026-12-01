@@ -25,6 +25,7 @@ params:
   outcome: null
   exposures: null
   grouping: null
+  categories: null
   title: "Exploratory Data Analysis"
 ---
 
@@ -95,7 +96,22 @@ theme_set(
 ```
 
 ```{r load-data}
-dat <- read_data(params$data_path) |> clean_names()
+source_data <- read_data(params$data_path) |> clean_names()
+dat <- source_data
+for (column in union(names(params$categories), GROUPING)) {
+  if (!column %in% names(dat)) stop("Unknown categorical column: ", column)
+  codes <- params$categories[[column]]
+  x <- source_data[[column]]
+  if (!is.null(codes)) {
+    if (any(!is.na(x) & !as.character(x) %in% names(codes))) {
+      stop("Unmapped category in ", column)
+    }
+    dat[[column]] <- factor(as.character(x), levels = names(codes),
+                            labels = as.character(unlist(codes, use.names = FALSE)))
+  } else if (!is.factor(x)) {
+    dat[[column]] <- factor(x)
+  }
+}
 
 n_rows      <- nrow(dat)
 n_cols      <- ncol(dat)
@@ -355,8 +371,7 @@ has_grouping  <- !is.null(GROUPING) && all(GROUPING %in% names(dat))
 y <- OUTCOME[1]
 
 is_category <- function(x) {
-  is.character(x) || is.factor(x) || is.logical(x) ||
-    (is.numeric(x) && any(!is.na(x)) && all(x[!is.na(x)] %in% c(0, 1)))
+  is.character(x) || is.factor(x) || is.logical(x)
 }
 categorical_outcome <- has_outcome && is_category(dat[[y]])
 ```

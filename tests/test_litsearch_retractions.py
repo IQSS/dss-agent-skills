@@ -28,6 +28,7 @@ class RetractionChecks(unittest.TestCase):
             run = Path(directory)
             for name in ("protocol.md", "unverified.md", "README.md"):
                 (run / name).touch()
+            (run / "README.md").write_text(f"Verified inclusions: 1\nRetrieval status: complete\n")
             (run / "raw").mkdir()
             (run / "raw/query.json").write_text("{}")
             (run / "queries.md").write_text("- [response](raw/query.json)\n")
