@@ -22,7 +22,7 @@
   --book-line:#4e6259;
   --shadow:#243d3826;
   --grid:#53655b08;
-  --mono:'JetBrains Mono',ui-monospace,monospace
+  --mono:'DSS Label Mono','JetBrains Mono',ui-monospace,monospace
 }
 
 body.quarto-dark .library-page {
@@ -113,7 +113,7 @@ body.quarto-dark .library-page {
 
 .library-page h1,
 .library-page h2 {
-  font-family:inherit;
+  font-family:var(--dss-heading-font);
   font-weight:600
 }
 
@@ -130,7 +130,7 @@ body.quarto-dark .library-page {
 .library-page .procedure-note,
 .library-page .example p,
 .library-page .use-skills p {
-  font-family:'Literata',Georgia,serif
+  font-family:var(--dss-body-font)
 }
 
 .library-page button:disabled {
@@ -172,15 +172,15 @@ body.quarto-dark .library-page {
 }
 
 .library-page h1 {
-  font-size:clamp(33px, 2.8vw + 3px, 43px);
-  font-weight:500;
+  font-size:var(--dss-title-size);
+  font-weight:600;
   letter-spacing:-.025em;
   line-height:1.2
 }
 
 .library-page .intro>p {
   max-width:620px;
-  font-size:18px;
+  font-size:var(--dss-prose-size);
   color:var(--secondary);
   line-height:1.55
 }
@@ -1230,15 +1230,6 @@ body.quarto-dark .library-page {
 .library-page .eyebrow {
   font-size:12px;
   letter-spacing:.06em
-}
-
-.library-page h1 {
-  font-size:35px;
-  letter-spacing:-.025em
-}
-
-.library-page .intro>p {
-  font-size:17px
 }
 
 .library-page .library-tools {
