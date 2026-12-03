@@ -1510,3 +1510,6 @@ body:has(.library-page) #title-block-header { display: none; }
 .library-page .library-index ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 28px; padding: 16px 0 0; list-style: none; }
 .library-page .library-index a { font-size: 18px; }
 @media(max-width: 650px) { .library-page .library-index ul { grid-template-columns: 1fr; } }
+
+body.quarto-light .library-page { --credit-ink: var(--dss-light-overview-credit); }
+body.quarto-light #quarto-document-content .library-page .creator-credit a { color: inherit; }
