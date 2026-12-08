@@ -92,6 +92,13 @@ class PreprintVersions(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertIn(f"Possible versions: {PREPRINT} and {ARTICLE}", report)
 
+    def test_similar_articles_from_two_registrations_require_review(self):
+        records = {key: record(key, "Local wages and employment", year, "journal-article", {})
+                   for key, year in ((PREPRINT, 2023), (ARTICLE, 2025))}
+        problems, report = self.check_run(records, list(records))
+        self.assertEqual(problems, [])
+        self.assertIn(f"Possible versions: {PREPRINT} and {ARTICLE}", report)
+
     def test_arxiv_journal_doi_matches_article_indexed_by_pmid(self):
         xml = (f'<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">'
                f'<entry><id>https://arxiv.org/abs/2401.12345v2</id><title>Draft</title>'

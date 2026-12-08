@@ -2,24 +2,17 @@
 title: "`r params$title`"
 subtitle: "Automated first-look EDA"
 date: today
-format:
-  pdf:
-    pdf-engine: xelatex
-    toc: true
-    number-sections: true
-    colorlinks: true
-    geometry: margin=1in
-    fontsize: 11pt
-    fig-width: 7
-    fig-height: 5
-    include-in-header:
-      text: |
-        % TeX Live 2026+ compat: pandoc wraps caption-less tables with
-        % \def\LTcaptype{none}; newer longtable/caption require 'none' to be
-        % a real counter.
-        \makeatletter
-        \@ifundefined{c@none}{\newcounter{none}}{}
-        \makeatother
+format: gfm
+pdf-engine: xelatex
+geometry: margin=1in
+fontsize: 11pt
+colorlinks: true
+header-includes: |
+  ```{=latex}
+  \makeatletter
+  \@ifundefined{c@none}{\newcounter{none}}{}
+  \makeatother
+  ```
 params:
   data_path: "data/processed/data.csv"
   outcome: null
@@ -53,9 +46,12 @@ load_pkgs <- function(pkgs) {
   invisible(lapply(pkgs, library, character.only = TRUE, quietly = TRUE))
 }
 load_pkgs(c(
-  "tidyverse", "tidytext", "janitor", "skimr", "naniar", "visdat", "corrplot",
-  "GGally", "scales", "knitr", "kableExtra", "mgcv", "readxl", "arrow", "tools", "fs", "withr"
+  "tidyverse", "tidytext", "janitor", "skimr", "naniar", "visdat",
+  "GGally", "scales", "knitr", "mgcv", "readxl", "tools", "fs", "withr"
 ))
+
+pdf_output <- knitr::is_latex_output()
+if (pdf_output) load_pkgs("kableExtra")
 
 # ---- Helpers ----
 
@@ -97,9 +93,14 @@ theme_set(
 
 ```{r load-data}
 source_data <- read_data(params$data_path) |> clean_names()
+requested <- list(outcome = OUTCOME, exposures = EXPOSURES, grouping = GROUPING,
+                  categories = names(params$categories))
+for (arg in names(requested)) {
+  missing <- setdiff(requested[[arg]], names(source_data))
+  if (length(missing)) stop("Unknown column in ", arg, ": ", paste(missing, collapse = ", "))
+}
 dat <- source_data
 for (column in union(names(params$categories), GROUPING)) {
-  if (!column %in% names(dat)) stop("Unknown categorical column: ", column)
   codes <- params$categories[[column]]
   x <- source_data[[column]]
   if (!is.null(codes)) {
@@ -165,7 +166,7 @@ vis_dat(heatmap_data) + theme(axis.text.x = element_text(angle = 90, hjust = 1, 
 
 # Per-column profile
 
-```{r}
+```{r results='asis'}
 summarize_var <- function(x, n_total) {
   is_num <- is.numeric(x)
   is_cat <- is.character(x) || is.factor(x)
@@ -208,11 +209,28 @@ profile <- imap(dat, \(x, name) {
   summarize_var(x, n_total = nrow(dat)) |> mutate(variable = name, .before = 1)
 }) |> bind_rows()
 
-profile |>
-  kable(booktabs = TRUE) |>
-  kable_styling(font_size = 7, latex_options = c("HOLD_position", "striped")) |>
-  column_spec(1, bold = TRUE) |>
-  landscape()
+if (pdf_output) {
+  profile |>
+    kable(booktabs = TRUE) |>
+    kable_styling(font_size = 7, latex_options = c("HOLD_position", "striped")) |>
+    column_spec(1, bold = TRUE) |>
+    landscape()
+} else {
+  print(kable(profile[c("variable", "type", "n_missing", "n_distinct", "top1", "top2", "top3")], format = "pipe"))
+  cat("\n\n")
+  numeric_profile <- filter(profile, type == "num")
+  if (nrow(numeric_profile)) print(kable(select(numeric_profile, variable, min:sd), format = "pipe"))
+}
+```
+
+```{r category-counts, results='asis'}
+for (column in names(params$categories)) {
+  counts <- dat |> count(.data[[column]], .drop = FALSE)
+  counts$percent <- round(100 * counts$n / n_rows, 1)
+  cat("\n\n", "Counts and percentages for ", column, " (all rows).\n\n", sep = "")
+  print(kable(counts, format = if (pdf_output) "latex" else "pipe"))
+  cat("\n\n")
+}
 ```
 
 # Data-quality flags
@@ -319,17 +337,29 @@ if (ncol(dat_cat_plot) > 0) {
 
 ## Spearman correlation matrix
 
-```{r fig.height=6}
-if (ncol(dat_numeric) > 1) {
-  cor_matrix <- cor(dat_numeric, use = "pairwise.complete.obs", method = "spearman")
-  corrplot(
-    cor_matrix,
-    method = "color", type = "upper",
-    tl.cex = 0.7, tl.col = "black",
-    addCoef.col = "black", number.cex = 0.5,
-    diag = FALSE
-  )
+```{r fig.height=6, results='asis'}
+varying <- vapply(dat_numeric, function(x) n_distinct(x[is.finite(x)]) > 1L, logical(1))
+corr_data <- dat_numeric[varying]
+omitted <- names(dat_numeric)[!varying]
+if (length(omitted)) cat("Omitted from correlations (fewer than two distinct finite values): ",
+                         paste(omitted, collapse = ", "), ".\n\n", sep = "")
+if (ncol(corr_data) >= 2L) {
+  corr_data <- mutate(corr_data, across(everything(), ~ replace(.x, !is.finite(.x), NA_real_)))
+  rho <- suppressWarnings(cor(corr_data, use = "pairwise.complete.obs", method = "spearman"))
+  pairs <- which(upper.tri(rho), arr.ind = TRUE)
+  cells <- tibble(x = colnames(rho)[pairs[, 2]], y = rownames(rho)[pairs[, 1]], rho = rho[pairs])
+  missing <- filter(cells, !is.finite(rho))
+  if (nrow(missing)) cat("Insufficient paired variation for ",
+                         paste(paste(missing$y, missing$x, sep = " / "), collapse = ", "), ".\n\n", sep = "")
+  cells <- filter(cells, is.finite(rho))
+  if (nrow(cells)) {
+    print(ggplot(cells, aes(x, y, fill = rho)) + geom_tile() +
+            geom_text(aes(label = sprintf("%.2f", rho))) +
+            scale_fill_gradient2(limits = c(-1, 1), low = "steelblue", high = "coral") +
+            coord_equal() + labs(x = NULL, y = NULL, fill = "Spearman"))
+  }
 }
+if (ncol(corr_data) < 2L || !nrow(cells)) cat("No pair supports a correlation estimate.\n")
 ```
 
 ## Boxplots (outlier scan)
@@ -351,16 +381,26 @@ if (ncol(dat_numeric) > 0) {
 ## Pairwise scatterplots (first 6 numeric)
 
 ```{r fig.height=8}
-if (ncol(dat_numeric) > 1) {
-  n_show <- min(6, ncol(dat_numeric))
-  ggpairs(
-    dat_numeric[, 1:n_show],
-    upper = list(continuous = wrap("cor", size = 3)),
-    lower = list(continuous = wrap("points", alpha = 0.3, size = 0.5)),
-    diag  = list(continuous = wrap("densityDiag", alpha = 0.5)),
-    progress = FALSE
-  ) +
-    theme_bw(base_size = 7)
+if (ncol(corr_data) > 1 && nrow(cells)) {
+  n_show <- min(6, ncol(corr_data))
+  selected <- names(corr_data)[seq_len(n_show)]
+  if (all(is.finite(rho[selected, selected]))) {
+    print(ggpairs(corr_data[selected],
+                  upper = list(continuous = wrap("cor", size = 3)),
+                  lower = list(continuous = wrap("points", alpha = 0.3, size = 0.5)),
+                  diag = list(continuous = wrap("densityDiag", alpha = 0.5)),
+                  progress = FALSE) + theme_bw(base_size = 7))
+  } else {
+    available <- filter(cells, x %in% selected, y %in% selected)
+    if (nrow(available)) {
+      points <- map2_dfr(available$x, available$y, function(x, y) {
+        tibble(pair = paste(y, "by", x), x = corr_data[[x]], y = corr_data[[y]]) |>
+          filter(is.finite(x), is.finite(y))
+      })
+      print(ggplot(points, aes(x, y)) + geom_point(alpha = 0.4, size = 0.8) +
+              facet_wrap(~pair, scales = "free") + theme_bw(base_size = 7))
+    }
+  }
 }
 ```
 
@@ -405,9 +445,16 @@ walk(EXPOSURES, function(ex) {
   if (categorical_outcome) {
     p <- ggplot(dat, aes(x = .data[[ex]], y = factor(.data[[y]]))) + geom_count()
   } else {
-    p <- ggplot(dat, aes(x = .data[[ex]], y = .data[[y]])) +
-      geom_point(alpha = 0.4, size = 0.8) +
-      geom_smooth(method = "gam", formula = y ~ s(x, k = 6), color = "steelblue", fill = "steelblue", alpha = 0.2)
+    observed <- dat |> filter(!is.na(.data[[ex]]), is.finite(.data[[y]]))
+    n_values <- n_distinct(observed[[ex]])
+    p <- ggplot(observed, aes(x = .data[[ex]], y = .data[[y]])) + geom_point(alpha = 0.4, size = 0.8)
+    if (is.numeric(observed[[ex]]) && n_values >= 6L && nrow(observed) > 6L) {
+      p <- p + geom_smooth(method = "gam", formula = y ~ s(x, k = 6), color = "steelblue", alpha = 0.2)
+    } else {
+      p <- p + stat_summary(aes(group = .data[[ex]]), fun = mean, geom = "point",
+                            shape = 18, size = 3, colour = "steelblue") +
+        labs(caption = paste(n_values, "observed exposure values. Diamonds show the mean at each value."))
+    }
   }
   print(p + labs(title = paste(y, "by", ex), x = ex, y = y))
 })
@@ -420,11 +467,10 @@ for (g in GROUPING) {
   tab <- dat |>
     count(.data[[g]], sort = TRUE) |>
     head(30)
-  g_disp <- gsub("_", "\\\\_", g)   # escape underscores for LaTeX caption
-  print(kable(tab, booktabs = TRUE,
-              caption = paste("Counts by", g_disp, "(top 30 levels)")) |>
-        kable_styling(font_size = 8,
-                      latex_options = "HOLD_position"))
+  caption <- paste("Counts by", g, "(top 30 levels)")
+  tab <- kable(tab, format = if (pdf_output) "latex" else "pipe", booktabs = TRUE, caption = caption)
+  if (pdf_output) tab <- kable_styling(tab, font_size = 8, latex_options = "HOLD_position")
+  print(tab)
   cat("\n\n")
 }
 ```
@@ -436,11 +482,11 @@ show_composition <- function(g, value) {
   ng <- nlevels(group)
   total <- tabulate(group, ng)
   observed <- tabulate(group[!is.na(category)], ng)
-  latex_name <- function(x) cell_spec(x, format = "latex")
-  labels <- latex_name(levels(group))
+  table_name <- function(x) if (pdf_output) cell_spec(x, format = "latex") else x
+  labels <- table_name(levels(group))
   missing_label <- paste0("(", g, " missing)")
   while (missing_label %in% levels(group)) missing_label <- paste0(missing_label, "*")
-  labels[is.na(levels(group))] <- latex_name(missing_label)
+  labels[is.na(levels(group))] <- table_name(missing_label)
   colours <- c("0072B2", "D55E00", "009E73")
   strip <- function(share, colour) {
     sprintf("\\textcolor[HTML]{%s}{\\rule{%.3fpt}{1.2ex}}", colour, 48 * share)
@@ -451,7 +497,7 @@ show_composition <- function(g, value) {
   panels <- if (length(ids)) split(ids, ceiling(ids / 3)) else list(integer())
   for (panel in panels) {
     cells <- data.frame(group = labels, total = total, missing = total - observed)
-    headers <- c(latex_name(g), "Total", "Missing")
+    headers <- c(table_name(g), "Total", "Missing")
     bars <- rep("", ng)
     shown <- integer(ng)
     for (j in seq_along(panel)) {
@@ -459,22 +505,26 @@ show_composition <- function(g, value) {
       n <- tabulate(group[which(category == level)], ng)
       share <- n / pmax(observed, 1L)
       cells[[ncol(cells) + 1L]] <- ifelse(observed > 0,
-        sprintf("%d (%.1f\\%%)", n, 100 * share), as.character(n))
-      headers <- c(headers, paste(strip(0.12, colours[j]), latex_name(level)))
+        if (pdf_output) sprintf("%d (%.1f\\%%)", n, 100 * share) else sprintf("%d (%.1f%%)", n, 100 * share), as.character(n))
+      headers <- c(headers, if (pdf_output) paste(strip(0.12, colours[j]), table_name(level)) else level)
       bars <- paste0(bars, strip(share, colours[j]))
       shown <- shown + n
     }
     if (length(panels) > 1L) {
       bars <- paste0(bars, strip((observed - shown) / pmax(observed, 1L), "BBBBBB"))
     }
-    cells$bar <- ifelse(observed > 0, bars, "---")
-    caption <- paste(latex_name(value), "by", latex_name(g))
-    if (length(panels) > 1L) caption <- paste0(caption, " (grey shows the other categories)")
-    tab <- kable(cells, format = "latex", booktabs = TRUE, longtable = TRUE,
-                 escape = FALSE, col.names = c(headers, "Share"), row.names = FALSE,
-                 caption = caption, align = c("l", rep("r", ncol(cells) - 2L), "l")) |>
-      kable_styling(font_size = 8, latex_options = "repeat_header")
-    for (j in seq_along(panel)) tab <- column_spec(tab, 3L + j, width = "2.3cm")
+    caption <- paste(table_name(value), "by", table_name(g))
+    if (pdf_output) {
+      cells$bar <- ifelse(observed > 0, bars, "---")
+      if (length(panels) > 1L) caption <- paste0(caption, " (grey shows the other categories)")
+      tab <- kable(cells, format = "latex", booktabs = TRUE, longtable = TRUE,
+                   escape = FALSE, col.names = c(headers, "Share"), row.names = FALSE,
+                   caption = caption, align = c("l", rep("r", ncol(cells) - 2L), "l")) |>
+        kable_styling(font_size = 8, latex_options = "repeat_header")
+      for (j in seq_along(panel)) tab <- column_spec(tab, 3L + j, width = "2.3cm")
+    } else {
+      tab <- kable(cells, format = "pipe", col.names = headers, row.names = FALSE, caption = caption)
+    }
     print(tab)
     cat("\n\n")
   }
@@ -495,8 +545,17 @@ if (length(pairs)) {
   cat("\n\n## Composition within groups\n\n",
       "Total includes every observation in a group. Percentages and bars use observations ",
       "with a recorded category. Missing gives the number without one. ",
-      "A dash in the Share column means the group has no recorded values.\n\n", sep = "")
-  for (pair in pairs) show_composition(pair[1], pair[2])
+      "Groups without recorded categories have no percentage.\n\n", sep = "")
+  for (pair in pairs) {
+    show_composition(pair[1], pair[2])
+    if (!pdf_output) {
+      plot_data <- dat |> filter(!is.na(.data[[pair[2]]]))
+      print(ggplot(plot_data, aes(x = factor(.data[[pair[1]]]), fill = factor(.data[[pair[2]]]))) +
+              geom_bar(position = "fill") + coord_flip() +
+              scale_y_continuous(labels = scales::label_percent()) +
+              labs(x = pair[1], y = "Share of recorded values", fill = pair[2]))
+    }
+  }
 }
 ```
 
