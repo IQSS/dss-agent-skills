@@ -24,7 +24,7 @@ Never invent a house convention and then fault the work for breaching it.
 
 ## Source of truth
 
-Project shapes, structure and naming come from the project's own conventions file — see § Whose conventions? below. The general standards each lens applies are bundled at `references/default-standards.md`. This skill encodes the *review heuristics* — what to interrogate in a plan and why — and cross-references those docs rather than duplicating them. When unsure of a convention, read the cited section and compare against the plan.
+Project shapes, structure and naming come from the project's own conventions file — see [Whose conventions?](#whose-conventions). The general standards each lens applies are bundled at `references/default-standards.md`. This skill encodes the *review heuristics* — what to interrogate in a plan and why — and cross-references those docs rather than duplicating them. When unsure of a convention, read the cited section and compare against the plan.
 
 ## Stance
 
@@ -36,7 +36,7 @@ Use a fresh reviewer with the target, requirements, and conventions but without 
 
 ## Workflow
 
-The fresh reviewer carries out these steps under the isolation described above.
+The coordinating agent resolves the scope and output path first. It passes those choices to the fresh reviewer, who carries out the review and puts questions about the plan in the written brief.
 
 ### 1. Parse scope from the argument
 
@@ -46,7 +46,7 @@ The fresh reviewer carries out these steps under the isolation described above.
 | `<path-to-doc>` | that document | `<date>-plan-review-<doc-stem>.md` |
 | `--harsh` | (with or without a path) same scope, harsher stance | same |
 
-Use the authorized project scope and supplied paths; ask about ambiguous boundaries. Reject nonexistent targets. If auto-detect finds several candidates, list them and ask which.
+For example, `conventions=STYLE.md` supplies the project conventions and `output=reviews/analysis.md` selects the brief path. The coordinating agent checks supplied paths before launch and asks the user to clarify ambiguous boundaries or select among multiple candidate plans.
 
 ### 2. Detect project shape (→ pick the lens)
 
@@ -61,7 +61,7 @@ Read in this order, and no further:
 1. **The plan document** — the target.
 2. **Project instructions and requirements** — `CLAUDE.md`, `AGENTS.md`, `SPECIFICATION.md`, or equivalent documents that are present. Consult `METHODOLOGY.md` for decisions behind research requirements.
 3. **`TASKS.md`** if present — what's already done vs proposed (don't critique done work as if it were proposed).
-4. **The convention doc section(s)** for the chosen lens(es) only.
+4. **The project conventions** that apply to the selected work. In `references/default-standards.md`, read “For every review” and, for analysis plans, “For research analyses or analysis plans.”
 
 A plan review reasons about the *design*, not the implementation — do **not** read the whole codebase. Skim the repo only enough to check feasibility claims (does the referenced dataset / file / API / tool actually exist?).
 
@@ -126,7 +126,7 @@ Use a supplied output path or the project's review-output convention. Otherwise 
 docs/briefs/<date>-plan-review-<scope>.md
 ```
 
-`<scope>` = the plan doc's stem (e.g. `demo-plan`), or `project` for a whole-project auto-detect. If the brief exists, ask: overwrite, `-v2`, or abort. **Never silently overwrite.** (If the project has no `docs/briefs/`, write to `docs/` and note it; minimal-shape projects may have neither — fall back to the project root.)
+`<scope>` = the plan doc's stem (e.g. `demo-plan`), whether supplied or discovered. Use `project` only for an explicitly scoped whole-project review. Create the chosen directory if needed. If the brief already exists, the coordinating agent asks whether to replace it, choose a versioned filename, or cancel.
 
 Brief template:
 
@@ -188,7 +188,7 @@ After writing, print one paragraph:
 
 - **Do not duplicate the conventions file or the bundled standards** into the brief — cite the section, so the author can check the citation.
 - **Do not review executed work.** This skill stops at the design. If the "plan" is actually finished work, say so and redirect to `/review-analysis` (analysis) or `/review` / `/code-review` (code).
-- **Do not modify the project.** Write the brief in `docs/briefs/` and stop. No `Edit` calls on the plan or anywhere else — the author decides what to act on.
+- **Do not modify the project.** Write the brief to the chosen output path and stop. No `Edit` calls on the plan or anywhere else — the author decides what to act on.
 - **Do not pad.** Reserve `blocker` for genuinely design-fatal flaws; not every omission is a blocker, and trivial preferences don't belong in the brief at all.
 - **Do not silently overwrite** an existing brief — ask first (§ 6).
 - **Do not rubber-stamp.** A plan with zero findings is rare; if you found nothing, fill in "What held up" so a clean review is a *result*, not a skipped one.

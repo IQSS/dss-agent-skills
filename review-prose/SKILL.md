@@ -53,10 +53,10 @@ sentences remain clear. Read it before assessing the detector's results.
 Resolve `<skill-directory>` to the installed directory containing this SKILL.md and `detect.py`; it is not the project's current directory. Quote the resolved path. In Claude Code, the supplied skill-directory variable can identify it. Use the host's equivalent location on other clients.
 
 ```sh
-python3 "<skill-directory>/detect.py" "<file>" --conventions "<the-author-style-file>"
+python3 "${CLAUDE_SKILL_DIR}/detect.py" "<file>" --conventions "<the-author-style-file>"
 ```
 
-`--conventions` is optional and additive: a plain Markdown list under “Phrases to avoid” or “Banned phrases” adds each listed phrase (for example, `- seamless transition`). Existing quoted phrase-and-replacement entries also work. It
+`--conventions` is optional and additive: a plain Markdown list under “Phrases to avoid” or “Banned phrases” adds each listed phrase (for example, `- seamless transition`). Quoted phrase-and-replacement entries also work. Check the list of loaded phrases and review the line number and reason for skipped entries. It
 is never required, and nothing about this skill depends on the author having such a file.
 
 ### 2. Read every hit

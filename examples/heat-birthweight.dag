@@ -1,0 +1,12 @@
+dag {
+  age [pos="0,0"]
+  smoker [pos="1,0"]
+  hot_days [exposure,pos="-1,1"]
+  birthweight_g [outcome,pos="1,1"]
+  age -> smoker
+  smoker -> hot_days
+  smoker -> birthweight_g
+  age -> hot_days
+  age -> birthweight_g
+  hot_days -> birthweight_g
+}
