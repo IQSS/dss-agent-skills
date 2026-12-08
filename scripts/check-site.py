@@ -66,14 +66,18 @@ def main():
                 problems.append(f"{path.name}: missing anchor {link}")
     catalogue = json.loads((ROOT / "catalogue.json").read_text())
     expected = {item["name"] for item in catalogue}
+    version = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
+    version_line = f"DSS skills library {version}"
     homepage = SITE / "index.html"
     if homepage.is_file():
         content = homepage.read_text(encoding="utf-8")
-        embedded = re.search(r'<script id="library-data" type="application/json">(.*?)</script>', content, re.S)
+        embedded = re.search(r'<script id="library-data" type="application/json" data-version="([^"]+)">(.*?)</script>', content, re.S)
         if not embedded:
             problems.append("Missing library catalogue data")
         else:
-            entries = json.loads(embedded[1])
+            if embedded[1] != version_line:
+                problems.append("Homepage library version differs from the plugin manifest")
+            entries = json.loads(embedded[2])
             if {item["name"] for item in entries} != expected or len(entries) != len(expected):
                 problems.append("Library and skill inventories differ")
             for item in entries:
@@ -86,12 +90,17 @@ def main():
             if not (SITE / filename).is_file():
                 problems.append(f"Missing library resource: {filename}")
     for name in expected | {"dss-agent-skills"}:
+        if name in expected and version_line not in (SITE / "skills" / (name + ".html")).read_text():
+            problems.append(f"Missing library version on the {name} page")
         archive_path = SITE / "downloads" / (name + ".zip")
         if not archive_path.is_file():
             problems.append(f"Missing download: {name}")
             continue
         with zipfile.ZipFile(archive_path) as archive:
             members = archive.namelist()
+            version_file = f"{name}/VERSION.txt"
+            if version_file not in members or archive.read(version_file).decode().strip() != version_line:
+                problems.append(f"Wrong or missing library version in {name}.zip")
             if any(Path(member).name in LOCAL_FILES or LOCAL_DIRS.intersection(Path(member).parts) for member in members):
                 problems.append(f"Local metadata in {name}.zip")
             found = {Path(member).parent.name for member in members if member.endswith("/SKILL.md")}

@@ -1,6 +1,8 @@
 project:
   type: dss-theme
   output-dir: _site
+  post-render:
+    - python3 -B _accessibility.py
   pre-render:
     - python3 scripts/build-catalogue.py
   render:

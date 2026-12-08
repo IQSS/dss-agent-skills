@@ -25,16 +25,16 @@ def source_files(folder):
         yield path
 
 
-def bundle(destination, members):
+def bundle(destination, members, version_line):
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for name, source in members:
+        for name, source in [*members, (destination.stem + "/VERSION.txt", None)]:
             info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, source.read_bytes())
+            archive.writestr(info, source.read_bytes() if source is not None else version_line + "\n")
 
 
-def build_library(catalogue):
+def build_library(catalogue, version_line):
     """Embed catalogue data and ordinary links for the illustrated homepage."""
     entries = []
     links = []
@@ -60,7 +60,7 @@ def build_library(catalogue):
         )
     data = json.dumps(entries, ensure_ascii=False).replace("<", "\\u003c")
     content = (
-        '```{=html}\n<script id="library-data" type="application/json">\n'
+        f'```{{=html}}\n<script id="library-data" type="application/json" data-version="{html.escape(version_line)}">\n'
         + data + '\n</script>\n'
         '<details id="library-index" class="library-index" open>\n'
         '<summary>Browse all skills as a list</summary>\n<ul>\n'
@@ -75,7 +75,8 @@ def build():
     names = [item["name"] for item in catalogue]
     if len(set(names)) != len(names) or set(names) != {Path(path).name for path in manifest["skills"]}:
         raise ValueError("Catalogue must match the plugin's skill inventory")
-    build_library(catalogue)
+    version_line = f"DSS skills library {manifest['version']}"
+    build_library(catalogue, version_line)
     pages, downloads = ROOT / "skills", ROOT / "downloads"
     pages.mkdir(exist_ok=True)
     downloads.mkdir(exist_ok=True)
@@ -103,7 +104,7 @@ def build():
         page = (
             "---\ntitle: " + json.dumps(item["title"]) + "\n---\n\n" +
             item["summary"] + "\n\n" +
-            f"Skill: `{name}`\n\n" +
+            f"Skill: `{name}` · {version_line}\n\n" +
             '::: {.skill-actions}\n' +
             f"[Download this skill](../downloads/{name}.zip){{.btn .btn-primary}}\n" +
             f"[Read the instructions]({REPOSITORY}/blob/main/{name}/SKILL.md){{.btn .btn-outline-primary}}\n" +
@@ -115,11 +116,11 @@ def build():
         )
         (pages / (name + ".qmd")).write_text(page, encoding="utf-8")
         members = [(f"{name}/{path.relative_to(ROOT / name).as_posix()}", path) for path in source_files(ROOT / name)]
-        bundle(downloads / (name + ".zip"), [*members, (name + "/LICENSE", ROOT / "LICENSE")])
+        bundle(downloads / (name + ".zip"), [*members, (name + "/LICENSE", ROOT / "LICENSE")], version_line)
         combined.extend(("dss-agent-skills/" + target, path) for target, path in members)
     listing.append("::::\n")
     (ROOT / "_catalogue.qmd").write_text("\n".join(listing), encoding="utf-8")
-    bundle(downloads / "dss-agent-skills.zip", [*combined, ("dss-agent-skills/LICENSE", ROOT / "LICENSE")])
+    bundle(downloads / "dss-agent-skills.zip", [*combined, ("dss-agent-skills/LICENSE", ROOT / "LICENSE")], version_line)
     print(f"Prepared {len(names)} skill pages and {len(names) + 1} download bundles.")
 
 
