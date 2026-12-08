@@ -54,9 +54,11 @@ Compute over the parsed graph, given exposure `E` and outcome `O`. Let `D = desc
   g <- dagitty(readLines("<path-to.dag>") |> paste(collapse="\n"))
   E <- "<selected exposure node name>"
   O <- "<selected outcome node name>"
-  print(dagitty::adjustmentSets(g, exposure = E, outcome = O, type = "minimal"))
+  sets <- dagitty::adjustmentSets(g, exposure = E, outcome = O, type = "minimal")
+  cat("Valid minimal adjustment sets:", length(sets), "\n")
+  if (length(sets)) print(sets)
   ```
-  Several minimal sufficient sets may be returned. Use the project's specified set if it is valid, or present the alternatives for selection. An empty set means no adjustment is needed; no valid set means adjustment cannot identify the requested effect under this graph. Never conflate those results. **Proxy confounders** — nodes that belong in the set because a latent common cause links them to `O` via the back-door `E ← proxy ← latent → O` — are correctly surfaced by dagitty and would be missed by any pure-graph heuristic. Give a proxy the `msas` fill but a **grey** edge (see `conf` below).
+  Several minimal sufficient sets may be returned. Use the project's specified set if it is valid, or present the alternatives for selection. For `X -> Y` alone, the output gives one valid set, `{}`. Under the graph’s assumptions you can estimate the effect without adjusting for covariates. Add `X <-> Y` to the same graph and the count is zero. Covariate adjustment alone cannot identify the effect under those assumptions. **Proxy confounders** — nodes that belong in the set because a latent common cause links them to `O` via the back-door `E ← proxy ← latent → O` — are correctly surfaced by dagitty and would be missed by any pure-graph heuristic. Give a proxy the `msas` fill but a **grey** edge (see `conf` below).
 - **obs**: remaining observed nodes (present, neither confounder nor mediator).
 
 **Edge classes** (→ template style):

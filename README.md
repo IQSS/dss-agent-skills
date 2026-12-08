@@ -9,7 +9,7 @@ Browse the [skill library](https://iqss.github.io/dss-agent-skills/) by task, pr
 | Skill | Purpose | Main requirements |
 |---|---|---|
 | [dag](dag/) | Draw a causal diagram and check possible adjustment sets. | R with dagitty; XeLaTeX/TikZ; a PDF image viewer or rasterizer. |
-| [eda](eda/) | Create an exploratory report for a dataset. | R, Quarto, and the packages listed in the supplied template; XeLaTeX for PDF. |
+| [eda](eda/) | Create a Markdown report with a figure folder, or a Word or PDF document with embedded figures. | R, Quarto, and the packages listed in the supplied template; XeLaTeX for PDF. |
 | [litsearch](litsearch/) | Save a literature search, screening decisions, evidence table, and checked bibliography. | Python 3.9+ and access to the selected literature services. |
 | [pueue](pueue/) | Queue long commands and verify their progress and results. | Pueue client and daemon; jq for the illustrated status queries. |
 | [review-analysis](review-analysis/) | Review an existing analysis against its scientific requirements. | Access to the analysis and specification; a separate reviewer session for an independent review. |

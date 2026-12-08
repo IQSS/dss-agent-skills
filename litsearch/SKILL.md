@@ -10,11 +10,7 @@ Turn a research question into an auditable search record, evidence table, and bi
 
 ## The rule
 
-> **No record enters the evidence table without a resolved identifier.**
-
-Every included row carries a DOI, PMID or arXiv ID that was fetched from a live API, and whose
-title, first author and year were compared against what the evidence table claims. Anything that cannot be
-resolved goes to `unverified.md`.
+Record how each included citation was verified. For an automatic check, resolve its DOI, PMID, or arXiv ID against a registry and compare its title, first author, and year. Use the organization's full name for a group author. A researcher can verify a paper manually against its publisher or repository record. Keep the review and the screening decision in `unverified.md` as described below.
 
 Two consequences that are easy to get wrong, and are the whole point:
 
@@ -75,7 +71,14 @@ Query the APIs. **Never** answer from your own knowledge of the literature.
 | SSRN / RePEc / NBER | site search | Coverage is uneven; record what was reachable. |
 
 Save every raw response under `raw/` unmodified, and append the exact query string, source and
-date to `queries.md`. Use one bullet per request/page with a Markdown link to its saved response, for example `- OpenAlex; 2026-11-19; query=...; [response](raw/openalex-001.json)`. For an unsuccessful request use `status=failed; reason=<error>` on its bullet. A response link is required for each successful request, including one with zero hits. On retry, link the successful response and mark the earlier attempt `status=recovered` with that response link. Leave unresolved requests marked failed.
+date in the `## Search requests` section of `queries.md`. Put one bullet per request or page in that section and place notes under a separate heading. For example:
+
+```markdown
+## Search requests
+- OpenAlex; 2026-11-19; query=heat AND sleep; [response](raw/openalex-001.json)
+```
+
+Link each successful request to the saved response, including pages with zero hits. For a failed request add `status=failed; reason=<error>`. On retry, mark the original attempt `status=recovered`, link the successful response there, and log the successful request once. Mark metadata-only requests `kind=lookup` to keep them out of the retrieval tally. For an unsupported result format, link both the original response and a CSV listing one row per returned hit with its source ID and title, using `[records](raw/page-records.csv)`. The checker reads saved result pages or those CSV records to count retrievals. It also recognizes request entries in older logs without the section heading.
 
 Paginate to the protocol's stopping rule. If a source returns more than the protocol expects, stop
 and report the count rather than silently truncating.
@@ -84,21 +87,21 @@ For exploratory discovery, an explicitly agreed limited search is acceptable; di
 
 ### 3. Deduplicate
 
-Group repeated records with the same identifier. When two sources give the same publication different identifiers, compare the title, authors, year, and publication details before combining their records. For a preprint or working paper, look for a link to the published article even if the title or year changed. Check the journal DOI on the repository page or a Crossref `is-preprint-of` or `has-preprint` link. Similar titles and overlapping authors can suggest a pair. If you cannot confirm the link, flag both records for the researcher and keep them separate.
+Group repeated records with the same identifier. When two sources give the same publication different identifiers, compare the title, authors, year, and publication details before combining their records. For a preprint or working paper, look for a link to the published article even if the title or year changed. Check the journal DOI on the repository page or a Crossref `is-preprint-of` or `has-preprint` link. Closely matching titles and the same first author can suggest a pair even when both records are classified as journal articles. Ask the researcher to decide whether they describe one study. If you cannot confirm the link, flag both records for the researcher and keep them separate.
 
 For a confirmed pair, keep both identifiers in `screening.csv` and cite the source that links them. If the study is included, count it once. Choose the version that supplies the evidence under the protocol, mark that record as included, and use its identifier in `evidence.csv` and both bibliographies. Record the other version as a duplicate and name its counterpart. Report the counts before and after deduplication in `README.md`, along with any pairs awaiting review.
 
 ### 4. Screen
 
-Title, then abstract, then full text. Write every record to `screening.csv` with the stage it left
-at and the reason. Include columns `id`, `decision`, `stage`, and `reason`. Use `included` only for the one record per paper supplying evidence, and record other discoveries as duplicates, excluded, or awaiting review. Exclusion reasons come from the protocol's criteria, not invented per record.
+Screen titles, then abstracts, then full texts as needed. Write one row per retrieved occurrence to `screening.csv` with the stage it left
+at and the reason. Include columns `id`, `decision`, `stage`, and `reason`. Use `included` only for the one record per paper supplying evidence, and use `duplicate`, `excluded`, or `pending` for the remaining records. Give even a record without a registry identifier a stable key for matching across the run. Exclusion reasons come from the protocol's criteria, not invented per record.
 
 Bring the borderline set to the user rather than deciding it. State how many were unambiguous and
 how many need a judgement call; the researcher decides those.
 
 Before including a paper, check for a retraction. Crossref links notices in the paper’s `updated-by` list. PubMed uses a “Retraction in” link or a “Retracted Publication” label. Follow up an OpenAlex `is_retracted` flag at the publisher. For an arXiv preprint with a journal DOI, check which version the notice covers.
 
-Record the source, date, and result in `screening.csv`. If the source lacks retraction metadata, check the publisher or repository record. Distinguish “no notice found in this source” from “could not check.”
+For a manual notice check, record the publisher or repository URL in `notice_source`, the YYYY-MM-DD date in `notice_date`, and `no notice found` or `retracted` in `notice_status` in `screening.csv`. If the source lacks retraction metadata, check the publisher or repository record. Distinguish “no notice found in this source” from “could not check.”
 
 Show the researcher any notice you find. Keep the paper in `screening.csv` with the notice link and the researcher’s decision and reason. If the decision is pending, leave the paper out of the evidence table. If the researcher includes it, put their reason in `retraction_inclusion_reason` in `evidence.csv` so the flag stays visible.
 
@@ -109,10 +112,20 @@ Resolve identifiers while screening and check metadata against the retrieved rec
 One row per included paper in `evidence.csv`, keyed by identifier. Columns come from the protocol —
 typically design, population, N, exposure, outcome, effect, limitation. These columns are required:
 
-- `id` — a bare DOI, PMID, or modern arXiv ID (optionally with its version). Never empty.
+- `id` — a bare DOI, PMID, or modern arXiv ID (optionally with its version). A manually confirmed paper without any of these uses its stable publisher URL.
 - `title`, `author`, `year` — retrieved title, first author (or group author), and four-digit publication year. If these cannot be established, keep the entry unresolved.
 - `evidence` — `title`, `abstract` or `fulltext`: the deepest level actually read for this row.
 - `source` — which API the record came from.
+
+For an arXiv-only citation, check the arXiv entry. A Crossref DOI miss leads to DataCite. Compare a group author's full organization name. Record missing fields, metadata conflicts, and interrupted lookups explicitly. An unavailable notice check can be completed from the publisher or repository as described in step 4.
+
+Keep manual decisions in this table in `unverified.md`:
+
+| id | title | source | verification | decision |
+|---|---|---|---|---|
+| https://publisher.example/paper | Example paper | https://publisher.example/paper | confirmed | included |
+
+Keep the same key in the screening record. Use `confirmed` when a researcher has checked the citation and recorded its source URL. Otherwise use `unresolved`. Use `included`, `excluded`, `duplicate`, or `pending` for the screening decision. Retain unresolved leads here and report them separately from inclusions. For each confirmed inclusion, add exactly one evidence row and one entry in each bibliography. Record excluded and pending decisions without adding them to the included evidence.
 
 Leave a cell empty rather than inferring it. An empty cell is a reading task; a guessed one is a
 fabrication with extra steps.
@@ -122,9 +135,24 @@ fabrication with extra steps.
 Emit **both** `references.bib` and `references.ris`, carrying the identifier for every row, so
 references enter the writing tool by a route that preserves it.
 
-Use `doi={...}`, `pmid={...}`, or `eprint={...}` identifier fields in BibTeX. In RIS, use `DO  - <doi>` for DOIs and `AN  - <pmid-or-arxiv-id>` for the other supported identifiers. Preserve identifiers even if a reference manager ignores a display field. Keep the same included records in both formats.
+Use `doi={...}`, `pmid={...}`, or `eprint={...}` identifier fields in BibTeX. In RIS, use `DO  - <doi>` for DOIs and `AN  - <pmid-or-arxiv-id>` for the other supported identifiers. A DOI and a PMID may appear together in one entry when PubMed links them. Keep the PubMed summary under `raw/` if that association must also be checked offline. For a manually verified publisher-only entry, include its stable URL in the BibTeX `url` field and the RIS `UR` field. The checker reports an unlinked title-only entry for review. Keep the same included records in both formats.
 
-Write the counts and limitations to `README.md`, then run the bundled checker. Resolve `<skill-directory>` to the installed folder containing this SKILL.md and `verify.py`, not the project's current directory:
+Before running the checker, write the count lines in `README.md`. This example has ten retrieved records, one duplicate, one pending screening decision, and three included papers:
+
+```text
+Retrieved: 10
+Unique: 9
+Screened: 8
+Verified inclusions: 2
+Manually verified inclusions: 1
+Included: 3
+Unresolved: 1
+Retrieval status: complete
+```
+
+Count retrieved records on the saved discovery pages, unique records after removing duplicates, and screened records with a completed decision. The included total is the sum of registry-verified and manually verified inclusions. Confirm each against the screening and evidence records. Unresolved citations have their own tally. Keep the figures consistent wherever they are repeated. Record limits on coverage and use `Retrieval status: incomplete` for outstanding failed requests.
+
+Resolve `<skill-directory>` to the installed folder containing this SKILL.md and `verify.py`, not the project's current directory:
 
 ```sh
 python3 "<skill-directory>/verify.py" "<run-dir>"
@@ -145,13 +173,13 @@ The live checker also flags two included versions when Crossref links their DOIs
   raw/               API responses, unmodified
   screening.csv      every record, the stage it left at, and why
   evidence.csv         the included set, one row per paper
-  unverified.md      the quarantine: what could not be resolved, and where it came from
+  unverified.md      manual confirmations and unresolved leads, their sources and screening decisions
   references.bib     for Zotero, Mendeley, JabRef, Paperpile, Citavi, RefWorks
   references.ris     alternative reference-manager import format
   README.md          counts at each stage
 ```
 
-In `README.md` write `Verified inclusions: N` from the evidence table and `Retrieval status: complete` or `incomplete`. Report unresolved requests, pages still to retrieve, and decisions awaiting review separately. A completed search with no hits still has a saved response. If a publisher verifies a paper without a supported identifier, record the source and decision alongside the checked output and reconcile it once in the final count. Link every substantive synthesis claim to the evidence actually read.
+Report unresolved requests, pages still to retrieve, and decisions awaiting review separately. A completed search with no hits still has a saved response. Link every substantive synthesis claim to the evidence actually read.
 
 ## Report
 

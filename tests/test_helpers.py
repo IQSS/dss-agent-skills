@@ -210,6 +210,129 @@ class LiteratureRun(unittest.TestCase):
         self.assertIn("api.datacite.org", get.call_args.args[0])
 
 
+    def test_title_only_entries_are_named_even_after_an_entry_on_the_same_line(self):
+        for file, extra in (("references.bib", "@article{unknown, title={Unmatched study}}"),
+                            ("references.ris", "\nTY  - JOUR\nTI  - Unmatched study\nER  -")):
+            with (self.run / file).open("a") as f:
+                f.write(extra)
+        problems, _ = self.check()
+        for file in ("references.bib", "references.ris"):
+            self.assertTrue(any(file in p and "Unmatched study" in p for p in problems), problems)
+
+    def test_alias_requires_evidence_of_the_association_in_both_formats(self):
+        doi, pmid = self.row["id"], "33148618"
+        (self.run / "references.bib").write_text(f"@article{{one, doi={{{doi}}}, pmid={{{pmid}}}}}")
+        (self.run / "references.ris").write_text(f"TY  - JOUR\nDO  - {doi}\nAN  - {pmid}\nER  -")
+        problems, pending = self.check()
+        self.assertFalse(problems)
+        self.assertEqual(len(pending), 2)
+        raw = self.run / "raw/pubmed.json"
+        def summary(value):
+            return {"result": {pmid: {"uid": pmid, "articleids": [{"idtype": "doi", "value": value}]}}}
+        raw.write_text(json.dumps(summary(doi)))
+        self.assertEqual(self.check(), ([], []))
+        raw.write_text(json.dumps(summary("10.1234/different")))
+        self.assertEqual(len(self.check()[0]), 2)
+        raw.unlink()
+        self.write_bibliography([pmid])
+        record = dict(self.checked_source, doi=doi, title=self.row["title"], author="Smith", year=2024)
+        with patch.object(verify, "fetch", return_value=record):
+            self.assertEqual(self.check(offline=False), ([], []))
+        self.write_bibliography([doi, pmid])
+        raw.write_text(json.dumps(summary(doi)))
+        self.assertEqual(sum("repeats" in p for p in self.check()[0]), 2)
+
+    def save_counts(self, retrieved=1, unique=1, screened=1, automatic=1, manual=0, unresolved=0):
+        (self.run / "README.md").write_text(
+            f"Retrieved: {retrieved}\nUnique: {unique}\nScreened: {screened}\n"
+            f"Verified inclusions: {automatic}\nManually verified inclusions: {manual}\n"
+            f"Included: {automatic + manual}\nUnresolved: {unresolved}\nRetrieval status: complete\n")
+
+    def test_each_reported_count_checked_against_search_and_decision_records(self):
+        (self.run / "raw/search.json").write_text(json.dumps({"meta": {"count": 917}, "results": [self.row]}))
+        (self.run / "queries.md").write_text("## Search requests\n- OpenAlex; 2026-12-08; query=heat; "
+                                           "[response](raw/search.json)\n## Notes\n- Recheck query=heat later\n")
+        self.assertTrue(any("Retrieved: N" in p for p in self.check()[0]))
+        self.save_counts()
+        self.assertEqual(self.check(), ([], []))
+        self.save_counts(retrieved=999)
+        with (self.run / "README.md").open("a") as f:
+            f.write("| Included | 7 |\nFinal count of inclusions: 9\n")
+        problems = self.check()[0]
+        for reported in ("999", "7", "9"):
+            self.assertTrue(any(f"reports {reported} " in p for p in problems), problems)
+        with (self.run / "queries.md").open("r+") as f:
+            content = f.read()
+            f.seek(0)
+            f.write(content.replace("## Notes", "- missing fields\n## Notes"))
+        self.assertTrue(any("missing fields" in p for p in self.check()[0]))
+
+    def test_confirmed_and_unresolved_manual_records_have_separate_counts(self):
+        url = "https://publisher.example/article"
+        pending = "local:pending"
+        record = dict(self.row, id=url, title="A manually confirmed study")
+        self.write_evidence([self.row, record])
+        (self.run / "raw/search.json").write_text(json.dumps([self.row, record, {"id": pending}]))
+        (self.run / "unverified.md").write_text(
+            "| id | title | source | verification | decision |\n|---|---|---|---|---|\n"
+            f"| {url} | {record['title']} | {url} | confirmed | included |\n"
+            f"| {pending} | Unknown title | Search export | unresolved | pending |\n")
+        self.write_screening([dict(id=k, decision=d, stage="abstract") for k, d in
+                              ((self.row["id"], "included"), (url, "included"), (pending, "pending"))])
+        with (self.run / "references.bib").open("a") as f:
+            f.write(f"\n@article{{two, url={{{url}}}}}")
+        with (self.run / "references.ris").open("a") as f:
+            f.write(f"\nTY  - JOUR\nUR  - {url}\nER  -")
+        self.save_counts(retrieved=3, unique=3, screened=2, manual=1, unresolved=1)
+        self.assertEqual(self.check(), ([], []))
+        self.save_counts(retrieved=3, unique=3, screened=2, automatic=2, manual=1, unresolved=1)
+        self.assertTrue(any("reports 3 included" in p for p in self.check()[0]))
+        review = self.run / "unverified.md"
+        review.write_text(review.read_text().replace("unresolved | pending", "unresolved | included"))
+        self.assertTrue(any("cannot be counted as included" in p for p in self.check()[0]))
+
+    def test_interrupted_registry_responses_are_pending_with_source_and_retry(self):
+        import http.client
+        for error in (http.client.IncompleteRead(b"partial"), http.client.RemoteDisconnected(), ConnectionResetError()):
+            with self.subTest(error=type(error).__name__), patch.object(verify.urllib.request, "urlopen", side_effect=error) as get, \
+                    patch.object(verify.time, "sleep"):
+                problems, pending = self.check(offline=False)
+                self.assertEqual(problems, [])
+                self.assertEqual(get.call_count, 3)
+                self.assertTrue(any(self.row["id"] in p and "retry" in p.lower() and "DOI registry" in p for p in pending))
+
+    def test_collective_author_and_source_specific_notice_review(self):
+        pmid = "12345678"
+        with patch.object(verify, "get", return_value=json.dumps({"result": {pmid: {
+                "authors": [{"authtype": "CollectiveName", "name": "Birth Cohort Group"}],
+                "title": "Study", "pubdate": "2024", "pubtype": ["Journal Article"], "references": []}}}).encode()):
+            self.assertEqual(verify.fetch(pmid, None)["author"], "Birth Cohort Group")
+        doi = self.row["id"]
+        arxiv = "2401.01234"
+        for ident in (doi, arxiv):
+            with self.subTest(ident=ident):
+                self.write_evidence([dict(self.row, id=ident, author="Birth Cohort Group")])
+                self.write_bibliography([ident])
+                self.write_screening([dict(id=ident, decision="included", stage="abstract")])
+                def get(url, contact=None):
+                    if "crossref.org" in url:
+                        return b""
+                    if "datacite.org" in url:
+                        return json.dumps({"data": {"id": doi, "attributes": {"titles": [{"title": self.row["title"]}],
+                            "creators": [{"nameType": "Organizational", "name": "Birth Cohort Group"}],
+                            "publicationYear": 2024}}}).encode()
+                    return (f'<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>https://arxiv.org/abs/{arxiv}v1</id>'
+                            f'<title>{self.row["title"]}</title><author><name>Birth Cohort Group</name></author>'
+                            '<published>2024-01-03</published></entry></feed>').encode()
+                with patch.object(verify, "get", side_effect=get):
+                    problems, pending = self.check(offline=False)
+                    self.assertEqual(problems, [])
+                    self.assertTrue(any("retraction status unchecked" in p for p in pending))
+                    (self.run / "screening.csv").write_text("id,decision,stage,notice_source,notice_date,notice_status\n"
+                        f"{ident},included,abstract,https://publisher.example/notices,2026-12-08,no notice found\n")
+                    self.assertEqual(self.check(offline=False), ([], []))
+
+
 class Portability(unittest.TestCase):
     def test_project_instructions_allowed_but_private_dependency_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
