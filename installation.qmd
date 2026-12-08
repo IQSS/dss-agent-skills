@@ -22,7 +22,7 @@ Sync adds the marketplace to the app. To install the library, find **DSS agent s
 
 - **Install for me** makes the library available across your projects on this computer.
 - **Install for project (personal)** makes it available to you in this project.
-- **Install for project (shared)** records the choice in the project so collaborators can share it through Git.
+- **Install for project (shared)** enables the DSS skills library in the project’s `.claude/settings.json` file. Commit and push that file to share the setting with your collaborators. Each collaborator then follows the installation steps above once in their own copy of the project to download the library.
 
 To manage the installed library, return to **Plugins** and open its entry under **Your plugins**. Use the update or removal control your app offers.
 
@@ -40,11 +40,12 @@ Choose the installation scope and follow any reload instructions. To update or r
 :::
 ::::
 
-Invoke a skill by name. For example:
+Use the command for the way you installed the skill. For example, to explore a dataset, replace `data.csv` with its path.
 
-```bash
-/dss-agent-skills:review-prose manuscript.md
-```
+| Installed in Claude Code | Command to enter in your session |
+|---|---|
+| DSS skills plugin | `/dss-agent-skills:eda data.csv` |
+| Individual EDA skill from its ZIP | `/eda data.csv` |
 
 Tell the agent which files to use and what you want to accomplish. It should check the skill's software requirements and use your project's existing conventions. Installing a skill does not install R, Quarto, or other tools the task may require.
 

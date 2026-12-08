@@ -22,22 +22,22 @@ Each `SKILL.md` explains its requirements. The skills use the project's supplied
 
 ## Install in Claude Code
 
-Add the marketplace and open the plugin's installation panel:
+**Desktop app.** Open the [skills installation guide](https://iqss.github.io/dss-agent-skills/installation.html#install-in-claude-code) and choose **Desktop app**.
+
+**Terminal.** Start Claude Code in your terminal, then enter these commands in the Claude Code session.
 
 ```text
 /plugin marketplace add IQSS/dss-agent-skills
 /plugin install dss-agent-skills@dss-agent-skills
 ```
 
-Invoke a skill with its plugin namespace, for example:
+Choose an installation scope and follow any reload instructions. After installing the plugin through either route, invoke a skill in Claude Code, for example:
 
 ```text
 /dss-agent-skills:litsearch <research question>
 ```
 
 Adding a marketplace alone does not install its plugin. See the [Claude Code marketplace documentation](https://code.claude.com/docs/en/plugin-marketplaces).
-
-Choose an installation scope in the panel and follow any reload instructions shown by your app.
 
 ## Use with other agents
 

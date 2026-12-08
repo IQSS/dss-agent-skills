@@ -518,3 +518,13 @@ $dss-dark-body-contrast: 10 !default;
     }
   }
 }
+
+/* Keep keyboard navigation visible above the fixed navbar in either theme. */
+#quarto-skip-link:focus {
+  position: fixed;
+  inset: .5rem auto auto .5rem;
+  z-index: 2000;
+  padding: .5rem 1rem;
+  background: var(--bs-body-bg);
+  outline: 2px solid currentColor;
+}

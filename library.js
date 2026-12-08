@@ -206,7 +206,9 @@
     $('search').focus();
   });
   try {
-    skills = JSON.parse($('library-data').textContent);
+    const catalogue = $('library-data');
+    skills = JSON.parse(catalogue.textContent);
+    document.querySelector('.download-all span').textContent = '(' + catalogue.dataset.version + ', ZIP)';
     skills.forEach(createPage);
     const hash = location.hash.slice(1);
     if (skills.some(item => item.name === hash)) pinnedName = hash;
