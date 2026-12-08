@@ -1,6 +1,6 @@
 # Example: a minimal project
 
-For a small utility, notes collection, website, or framework-driven project that does not need a larger research layout. Use `example-shared.md` for file purposes; preserve the framework's own structure.
+For a small utility, notes collection, or framework-driven project that does not need a larger research layout. Use `example-shared.md` for file purposes; preserve the framework's own structure.
 
 ```text
 project/

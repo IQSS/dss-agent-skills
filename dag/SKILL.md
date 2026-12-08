@@ -12,7 +12,7 @@ Render one causal DAG from a dagitty `.dag` source into a TikZ figure using the 
 
 The TikZ scaffold — palette, node/edge styles, and legend helper macros — lives at `template.tex` beside this file and is the **single** source of truth for the visual identity. This skill orchestrates parsing, role derivation, layout, and placement; it injects nodes/edges/legend/caption into the template's `<< >>` markers and does **not** restate hex values or styles. If the look needs to change, edit `template.tex`, not this doc.
 
-Output goes to `outputs/figures/` under the project root by default, or beside the `.dag` file if no such directory exists. Pass `--out <dir>` to write `<stem>.pdf` in that directory. This is a default, not a convention looked up elsewhere. The causal vocabulary (exposure, outcome, minimal sufficient adjustment set, mediator, back-door path) is dagitty's; cross-reference rather than redefine.
+Use `--out <dir>` when supplied. In a paper project, place draft figures in `outputs/figures/working/` and figures selected for the paper in `outputs/figures/final/`. In other projects use the documented figure directory, or the directory containing the `.dag` file if none is specified. The causal vocabulary (exposure, outcome, minimal sufficient adjustment set, mediator, back-door path) is dagitty's; cross-reference rather than redefine.
 
 ## Workflow
 
@@ -107,7 +107,7 @@ This is the core. Build, look, adjust, repeat — do not ship the seeded layout 
 ### 7. Place the output
 
 - Keep the generated `<stem>-tikz.tex` in `dags/` (it's the reproducible build, versioned next to the `.dag`).
-- Write `<stem>.pdf` to `--out <dir>` if supplied, otherwise to the project’s `outputs/figures/` if it exists or beside the `.dag` file. Preserve the XeLaTeX log on failure. After success, clean up the xelatex aux files (`.aux`, `.log`) and the intermediate PNG. **Never silently overwrite** an existing PDF of a different name-stem — if the target exists, confirm overwrite vs version-suffix.
+- Copy the inspected `<stem>-tikz.pdf` to `<stem>.pdf` in the chosen output directory. Create that directory if needed. If the destination PDF already exists, ask whether to replace it or save a version with a different name before copying. Preserve the XeLaTeX log on failure. After success, clean up the xelatex aux files (`.aux`, `.log`) and the intermediate PNG.
 
 ### 8. Report
 

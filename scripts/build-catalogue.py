@@ -108,7 +108,9 @@ def build():
             '::: {.skill-actions}\n' +
             f"[Download this skill](../downloads/{name}.zip){{.btn .btn-primary}}\n" +
             f"[Read the instructions]({REPOSITORY}/blob/main/{name}/SKILL.md){{.btn .btn-outline-primary}}\n" +
-            ":::\n\n## Example prompt\n\n```bash\n" + item["prompt"] + "\n```\n\n" +
+            ":::\n\n## Example prompt\n\n" +
+            (item["exampleIntro"] + "\n\n" if "exampleIntro" in item else "") +
+            "```bash\n" + item["prompt"] + "\n```\n\n" +
             "Use this after [installing the collection](../installation.qmd). Adapt the filenames and research decisions to your project.\n\n" +
             "## What the agent does\n\n" + outcomes + "\n\n" +
             "## Requirements\n\n" + item["requirements"] + "\n\n" +

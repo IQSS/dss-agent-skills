@@ -13,6 +13,7 @@ project:
     - "skills/*.qmd"
   resources:
     - "downloads/*.zip"
+    - "examples/*.dag"
 
 website:
   title: "DSS agent skills"

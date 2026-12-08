@@ -57,7 +57,8 @@
     "title": "Draw a causal diagram",
     "summary": "Turn a supplied causal graph into a clear figure, with adjustment sets checked against the graph.",
     "requirements": "R with dagitty; XeLaTeX with TikZ and standalone; a PDF rasterizer or viewer.",
-    "prompt": "/dss-agent-skills:dag study.dag --exposure heat --outcome birthweight\nCheck the available adjustment sets and render a figure from this graph. Preserve the causal structure.",
+    "exampleIntro": "Save the [example graph](../examples/heat-birthweight.dag){download=\"heat-birthweight.dag\"} in your project folder, then give the agent this prompt.",
+    "prompt": "/dss-agent-skills:dag heat-birthweight.dag --exposure hot_days --outcome birthweight_g\nCheck the available adjustment sets and render a figure from this graph. Preserve the causal structure.",
     "outcomes": [
       "Identifies exposure, outcome, and other node roles from the supplied graph.",
       "Computes adjustment sets with dagitty and distinguishes alternatives.",

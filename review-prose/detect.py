@@ -154,6 +154,45 @@ def shapes(sent: str):
     return None
 
 
+def read_conventions(path: Path) -> list[str]:
+    """Read phrase lists and quoted replacements, reporting each skipped entry."""
+    phrases = []
+    section_level = None
+    for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        heading = re.match(r"^(#{1,6})\s+(.+)", line)
+        if heading:
+            level = len(heading[1])
+            if re.search(r"\b(?:phrases to avoid|banned phrases)\b", heading[2], re.I):
+                section_level = level
+            elif section_level is not None and level <= section_level:
+                section_level = None
+            continue
+        bullet = re.match(r"^\s*[-*+]\s+(.*)$", line)
+        quoted = re.findall(r'["“]([^"”]+)["”]\s*(?:/|→|->)', line)
+        if section_level is not None and bullet:
+            entry = bullet[1].strip()
+            if entry.startswith(('"', '“', '`')):
+                phrase = re.match(r'^["“`]([^"”`]+)["”`]', entry)
+                if not phrase:
+                    print(f"  skipped line {number}: incomplete quoted phrase ({entry})")
+                    continue
+                quoted.insert(0, phrase[1])
+            else:
+                phrase = re.split(r"\s+(?:/|→|->)\s+", entry, maxsplit=1)[0].strip()
+                if phrase:
+                    quoted.insert(0, phrase)
+                else:
+                    print(f"  skipped line {number}: empty phrase")
+        elif section_level is not None and line.strip() and not quoted:
+            print(f"  skipped line {number}: expected a list entry ({line.strip()})")
+        for phrase in dict.fromkeys(quoted):
+            print(f"  loaded line {number}: {phrase}")
+            phrases.append(phrase)
+    unique = list(dict.fromkeys(phrases))
+    print(f"Loaded {len(unique)} phrases from {path}")
+    return unique
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -172,21 +211,11 @@ def main() -> None:
     words = len(text.split())
 
     banned = list(AD_COPY)
-    if args.conventions and args.conventions.is_file():
-        phrase_list = False
-        for line in args.conventions.read_text(errors="replace").splitlines():
-            heading = re.match(r"^#{1,6}\s+(.+?)\s*$", line)
-            if heading:
-                phrase_list = heading[1].strip().casefold() in {"phrases to avoid", "banned phrases"}
-            if phrase_list:
-                bullet = re.match(r"^\s*[-*+]\s+(.+?)\s*$", line)
-                if bullet:
-                    phrase = re.split(r'\s+(?:/|→|->)\s+', bullet[1], maxsplit=1)[0]
-                    phrase = phrase.strip('"`“”')
-                    if phrase:
-                        banned.append(re.escape(phrase))
-            for q in re.findall(r'"([^"]{3,30})"\s*(?:/|→|->)', line):
-                banned.append(re.escape(q))
+    if args.conventions:
+        if not args.conventions.is_file():
+            ap.error(f"conventions file not found: {args.conventions}")
+        phrases = read_conventions(args.conventions)
+        banned.extend(re.escape(phrase) for phrase in phrases)
 
     print(f"{args.file.name}: {words} words of prose, {len(sents)} sentences\n")
 

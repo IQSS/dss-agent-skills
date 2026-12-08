@@ -1,6 +1,6 @@
 ---
 name: scaffold
-description: "Create or adapt a project scaffold from a supplied template or bundled examples for paper, data, publishing, consulting, review, software, ops, and minimal projects. Use when setting up a project folder and its context files, environment, and runnable commands. Preserve existing files and project conventions."
+description: "Create or adapt a project scaffold from a supplied template or bundled examples for paper, data, publishing, website, consulting, review, software, ops, and minimal projects. Use when setting up a project folder and its context files, environment, and runnable commands. Preserve existing files and project conventions."
 compatibility: "Uses filesystem tools; Git only when repository setup is requested. Runtime setup depends on the chosen project: for example uv for Python, renv for R, or the framework's own tools. Credentials, cloud-sync settings, and remotes are configured only when needed and authorized."
 ---
 
@@ -16,6 +16,7 @@ The bundled `references/example-<shape>.md` files are examples to adapt, not req
 
 - `example-paper.md`: research leading to a paper, including the scientific specification and decision log.
 - `example-data.md`: collection, transformation, and documented data outputs.
+- `example-website.md`: a website, including a site built with a framework. Use the framework’s layout when it supplies one.
 - `example-publishing.md`: documents, guides, reports, and slide decks.
 - `example-consulting.md`: client work with distinct working files and delivered copies.
 - `example-review.md`: confidential review material and review reports.

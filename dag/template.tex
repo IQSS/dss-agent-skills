@@ -36,10 +36,11 @@
 %   mediator = on a directed exposure->outcome path; do NOT adjust.
 %   obs      = measured, present in the graph, neither confounder nor mediator.
 %   latent   = unmeasured / unobserved.
-% Edge classes: causal | conf | latentedge | other
+% Edge classes: causal | conf | latentedge | bidirected | other
 %   causal     = lies on a directed exposure->outcome path (the effect estimated).
 %   conf       = sourced from an msas node (opens a back-door path).
 %   latentedge = optional highlight for an edge out of a latent confounder.
+%   bidirected = a two-headed arrow representing an unobserved common cause.
 %   other      = remaining structural edges.
 \tikzset{
   font=\sffamily\footnotesize,
@@ -109,7 +110,7 @@
 % <<NODES>>  — one line per node:  \node[<role>] (<id>) at (<x>, <y>) {<Label>};
 %             (wrap long labels with \\ ; keep boxes ~1-3 lines)
 
-% <<EDGES>>  — grouped other / conf / latentedge, then causal LAST (on top):
+% <<EDGES>>  — grouped other / conf / latentedge / bidirected, then causal LAST (on top):
 %             \draw[<class>] (<from>) <to-spec> (<to>);
 
 % <<LEGEND>> — adaptive footer in the small \legend style; one node for the
