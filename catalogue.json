@@ -10,6 +10,7 @@
     "outcomes": [
       "Selects a supplied template or adapts a bundled example.",
       "Creates the agreed folder structure and project context files.",
+      "For Git projects, sets exclusions to keep study data out of version control by default.",
       "Checks that the resulting layout and commands fit the project."
     ],
     "library": {

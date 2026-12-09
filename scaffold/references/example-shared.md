@@ -38,6 +38,7 @@ Decide which context files are local maintainer notes and which are shared proje
 ## Files, environments, and commands
 
 - Use consistent names and project-relative paths. Conventional tool filenames retain their required spelling. Use a committed root marker such as `.here` for R if the chosen root-resolution method needs one; do not depend on an ignored instruction file to locate a public project.
+- For a project using Git, adapt its `.gitignore` to exclude study data by default. Preserve existing rules and check any explicitly approved public or synthetic inputs individually.
 - Keep original data unchanged; save derived data separately with the command that produced it.
 - Commit runtime dependency manifests and lockfiles. Ignore environments, caches, logs, and local secret files. Decide whether exact delivered outputs need versioning separately from rebuildable intermediate output.
 - Use a command runner the team can maintain. `just` is an example for research scripts; framework-native commands are appropriate where a framework already provides them.

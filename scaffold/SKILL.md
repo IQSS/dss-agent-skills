@@ -36,6 +36,8 @@ Do not read or print credential values to determine the project layout. If the p
 
 Create the selected folders and starting files. Use the user's names and conventions; the bundled examples use lowercase kebab-case for flexible names and conventional names for tool-parsed files. Keep empty tracked folders with `.gitkeep` only when they are useful; ignored caches need no placeholder.
 
+If the project uses Git, create or update its `.gitignore` before staging files. Adapt the [research guide’s Git exclusions](https://iqss.github.io/dss-agentic-research/chapters/starter-files.html#starter-gitignore) to the actual folder layout. Preserve existing rules and exclude study data and dataset releases by default. Add a narrow exception only for a specific public or synthetic input the researcher has approved for version control. Use `git check-ignore -v` with representative paths and inspect `git ls-files` for study files that Git already tracks. Report any such files to the researcher. Ignore rules do not remove tracked files or restrict an agent’s ability to read them.
+
 Create the app-appropriate project instruction file. For Claude Code that can be `CLAUDE.md`; other tools may read `AGENTS.md`. If several tools will be used, maintain one source and configure the other to read it, using a supported import or symlink where appropriate. Do not create two independently edited instruction copies or assume symlinks work on every platform.
 
 Use the selected template for status, tasks, and documentation. For paper projects, preserve the distinction:
