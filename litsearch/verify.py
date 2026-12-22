@@ -34,7 +34,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 DOI = re.compile(r"^10\.\d{4,9}/\S+$", re.I)
-ARXIV = re.compile(r"^(arxiv:)?(\d{4}\.\d{4,5})(v\d+)?$", re.I)
+# New-style identifiers (2007 onward) and old-style archive/number identifiers such as math/0608713.
+ARXIV = re.compile(r"^(arxiv:)?(\d{4}\.\d{4,5}|[a-z][a-z-]*(?:\.[a-z]{2})?/\d{7})(v\d+)?$", re.I)
 PMID = re.compile(r"^\d{1,8}$")
 UA = "dss-litsearch-verify/0.2"
 
@@ -43,20 +44,40 @@ class Unreachable(Exception):
     """The source could not be contacted. Not the same as 'the record does not exist'."""
 
 
+# arXiv asks API clients to leave three seconds between requests; a faster run is rate-limited.
+ARXIV_INTERVAL = 3.0
+_last_arxiv_request = 0.0
+
+
+def retry_delay(error: urllib.error.HTTPError, attempt: int) -> float:
+    """Honor a Retry-After header in seconds, capped at a minute; otherwise back off exponentially."""
+    header = (error.headers.get("Retry-After") if error.headers else None) or ""
+    if header.strip().isdigit():
+        return min(float(header.strip()), 60.0)
+    return 3.0 * 2 ** attempt if error.code == 429 else 2.0 ** attempt
+
+
 def get(url: str, mailto: str | None = None, tries: int = 3) -> bytes:
+    global _last_arxiv_request
     ua = f"{UA} mailto:{mailto}" if mailto else UA
     for attempt in range(tries):
+        if urllib.parse.urlsplit(url).hostname == "export.arxiv.org":
+            wait = _last_arxiv_request + ARXIV_INTERVAL - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            _last_arxiv_request = time.monotonic()
         try:
             req = urllib.request.Request(url)
             # A redirect may point to a service the researcher did not select.
             req.add_unredirected_header("User-Agent", ua)
             with urllib.request.urlopen(req, timeout=30) as r:
+                # Reading inside the try: a connection dropped mid-body raises IncompleteRead, which is retried.
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return b""                      # a real answer: no such record
             if e.code in (429, 500, 502, 503) and attempt < tries - 1:
-                time.sleep(2 ** attempt)        # back off and retry
+                time.sleep(retry_delay(e, attempt))
                 continue
             raise Unreachable(f"HTTP {e.code}") from e
         except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
@@ -68,8 +89,11 @@ def get(url: str, mailto: str | None = None, tries: int = 3) -> bytes:
 
 
 def normalise(text: str) -> str:
-    """Lowercase, strip punctuation and collapse whitespace, so formatting differences don't count."""
-    return " ".join(re.sub(r"[^\w\s]", " ", (text or "").lower()).split())
+    """Lowercase, strip markup and punctuation, and collapse whitespace, so formatting differences don't count.
+
+    Registry titles can carry MathML or JATS tags (<mml:math>, <i>); the tag names are not part of the title."""
+    text = re.sub(r"<[^>]*>", " ", text or "")
+    return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
 
 
 def canonical_id(identifier: str) -> str:
@@ -87,7 +111,7 @@ def bibliography_ids(text: str, suffix: str) -> set[str]:
     else:
         values = re.findall(r"^(?:DO|AN)\s+-\s+(.+)$", text, re.I | re.M)
     values += re.findall(r"https?://pubmed\.ncbi\.nlm\.nih\.gov/(\d+)/?", text, re.I)
-    values += re.findall(r"https?://arxiv\.org/abs/([\d.]+(?:v\d+)?)", text, re.I)
+    values += re.findall(r"https?://arxiv\.org/abs/((?:[a-z][a-z.-]*/)?[\d.]+(?:v\d+)?)", text, re.I)
     return {canonical_id(v) for v in values}
 
 
@@ -247,9 +271,14 @@ def fetch(identifier: str, mailto: str | None, mailto_to: str = "crossref") -> d
         dates = m.get("published-print") or m.get("published-online") or m.get("issued") or {}
         parts = (dates.get("date-parts") or [[None]])[0]
         authors = m.get("author") or [{}]
+        group = bool(authors[0].get("name") and not authors[0].get("family"))
+        # A record can mark a consortium or an affiliation string as first author alongside the person who is.
+        lead = next((a.get("family") for a in authors[1:] if a.get("family") and a.get("sequence") == "first"), "")
         return {"title": (m.get("title") or [""])[0],
+                # Crossref keeps the subtitle in its own field; a cited title usually joins the two.
+                "subtitle": (m.get("subtitle") or [""])[0],
                 "author": authors[0].get("family") or authors[0].get("name", ""),
-                "group_author": bool(authors[0].get("name") and not authors[0].get("family")),
+                "group_author": group, **({"lead_author": lead} if group and lead else {}),
                 "year": parts[0] if parts else None,
                 **crossref_versions(m, ident),
                 "retraction": crossref_retractions(m, ident)}
@@ -263,7 +292,8 @@ def fetch(identifier: str, mailto: str | None, mailto_to: str = "crossref") -> d
         if entry is None or entry.find("a:title", ns) is None:
             return None
         entry_id = entry.findtext("a:id", "", ns)
-        returned = entry_id.rsplit("/", 1)[-1]
+        # Old-style identifiers keep their archive prefix: .../abs/math/0608713v1.
+        returned = entry_id.split("/abs/", 1)[-1]
         if returned != bare and (match.group(3) or re.sub(r"v\d+$", "", returned) != bare):
             return None
         name = entry.find("a:author/a:name", ns)
@@ -709,8 +739,11 @@ def check(run: Path, mailto: str | None, threshold: float, offline: bool,
             else:
                 print(f"  {ident}: no retraction notice found in {status.source}")
             if claimed.get("title") and found.get("title"):
-                ratio = SequenceMatcher(None, normalise(claimed["title"]),
-                                        normalise(found["title"])).ratio()
+                # Compare with the registry title alone and, where the registry stores one, with the title
+                # and subtitle joined. Either form may be the one cited; an unrelated title fails both.
+                forms = [found["title"]] + ([f"{found['title']}: {found['subtitle']}"] if found.get("subtitle") else [])
+                ratio = max(SequenceMatcher(None, normalise(claimed["title"]), normalise(form)).ratio()
+                            for form in forms)
                 if ratio < threshold:
                     problems.append(f"evidence.csv line {line}: title does not match the record "
                                     f"({ratio:.2f}) — the evidence table says {claimed['title'][:60]!r}, "
@@ -725,8 +758,15 @@ def check(run: Path, mailto: str | None, threshold: float, offline: bool,
             if claimed.get("author") and found.get("author"):
                 actual_author = normalise(found["author"])
                 claimed_author = normalise(claimed["author"])
+                # Some registry records put the whole name in the family field ("Yongchao Ge"), so a
+                # person's surname may also match on the field's last word.
+                surnames = {actual_author, (actual_author.split() or [""])[-1]}
+                lead = normalise(found.get("lead_author"))
                 matches = (claimed_author == actual_author if found.get("group_author") else
-                           bool(re.search(r"\b" + re.escape(actual_author) + r"\b", claimed_author)))
+                           any(name and re.search(r"\b" + re.escape(name) + r"\b", claimed_author)
+                               for name in surnames))
+                if not matches and lead:
+                    matches = bool(re.search(r"\b" + re.escape(lead) + r"\b", claimed_author))
                 if not matches:
                     problems.append(f"evidence.csv line {line}: first author {claimed['author']!r} "
                                     f"is not {found['author']!r} on the record")
